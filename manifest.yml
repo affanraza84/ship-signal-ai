@@ -1,0 +1,20 @@
+modules:
+  jira:projectPage:
+    - key: shipsignal-project-page
+      resource: main
+      resolver:
+        function: resolver
+      title: ShipSignal AI
+  function:
+    - key: resolver
+      handler: index.handler
+resources:
+  - key: main
+    path: static/frontend/dist
+app:
+  id: ari:cloud:ecosystem::app/6d7cc5cd-d83c-49e4-ac09-bc8c1f09c725
+  runtime:
+    name: nodejs24.x
+permissions:
+  scopes:
+    - read:jira-work
