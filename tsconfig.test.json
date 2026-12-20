@@ -7,5 +7,5 @@
     "moduleResolution": "Node",
     "rootDir": "."
   },
-  "include": ["src/lib/dependencyGraph.ts", "src/lib/riskEngine.ts", "src/lib/aiAnalysis.ts", "src/lib/schemas.ts", "src/types/contracts.ts", "tests/**/*.ts"]
+  "include": ["src/lib/dependencyGraph.ts", "src/lib/riskEngine.ts", "src/lib/aiAnalysis.ts", "src/lib/schemas.ts", "src/lib/storage.ts", "src/types/contracts.ts", "tests/**/*.ts"]
 }

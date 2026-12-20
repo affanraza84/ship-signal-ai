@@ -387,7 +387,15 @@ resolver.define(
         createdAt: new Date().toISOString(),
       };
 
-      await appendCreatedAction(record);
+      try {
+        await appendCreatedAction(record);
+      } catch (storageErr) {
+        // Keep Jira task creation successful even if Forge KVS audit logging fails.
+        console.warn(
+          'Failed to persist action audit record in Forge KVS:',
+          storageErr instanceof Error ? storageErr.message : storageErr,
+        );
+      }
       return okEnvelope(record);
     } catch (err) {
       return failEnvelope(toErrorPayload(err));
@@ -406,12 +414,16 @@ resolver.define(
       });
     }
 
-    try {
-      const records = await getCreatedActionsForProject(parsed.data.projectKey);
-      return okEnvelope(records);
-    } catch (err) {
-      return failEnvelope(toErrorPayload(err));
+    const result = await getCreatedActionsForProject(parsed.data.projectKey);
+    if (!result.ok) {
+      return failEnvelope({
+        code: 'UPSTREAM_ERROR',
+        message:
+          result.errorMessage ??
+          'Unable to retrieve previously created actions from Forge storage.',
+      });
     }
+    return okEnvelope(result.data);
   },
 );
 

@@ -40,6 +40,7 @@ export function ActionCenter({
   const [createdHistory, setCreatedHistory] = useState<CreatedActionRecord[]>([]);
   const [loadingMeta, setLoadingMeta] = useState(false);
   const [metaError, setMetaError] = useState<string | null>(null);
+  const [historyError, setHistoryError] = useState<string | null>(null);
 
   const [dismissedIds, setDismissedIds] = useState<Record<string, boolean>>({});
   const [confirming, setConfirming] = useState<ActionRecommendation | null>(null);
@@ -56,18 +57,17 @@ export function ActionCenter({
     if (!projectKey) {
       setIssueTypes([]);
       setCreatedHistory([]);
+      setHistoryError(null);
       return;
     }
 
     let cancelled = false;
     setLoadingMeta(true);
     setMetaError(null);
+    setHistoryError(null);
 
-    Promise.all([
-      getCreateIssueMetadata(projectKey),
-      listCreatedActions(projectKey),
-    ])
-      .then(([metaRes, histRes]) => {
+    const loadMeta = getCreateIssueMetadata(projectKey)
+      .then((metaRes) => {
         if (cancelled) return;
         if (metaRes.ok && metaRes.data) {
           setIssueTypes(metaRes.data);
@@ -76,19 +76,38 @@ export function ActionCenter({
             metaRes.error?.message ?? 'Unable to load creatable issue types for this project.',
           );
         }
-        if (histRes.ok && histRes.data) {
-          setCreatedHistory(histRes.data);
-        }
       })
       .catch((err) => {
         if (cancelled) return;
         setMetaError(
           err instanceof Error ? err.message : 'Unable to fetch Action Center metadata.',
         );
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingMeta(false);
       });
+
+    const loadHistory = listCreatedActions(projectKey)
+      .then((histRes) => {
+        if (cancelled) return;
+        if (histRes.ok && histRes.data) {
+          setCreatedHistory(histRes.data);
+        } else {
+          setHistoryError(
+            histRes.error?.message ??
+              'Previously created actions could not be retrieved from Forge storage.',
+          );
+        }
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setHistoryError(
+          err instanceof Error
+            ? `Previously created actions could not be retrieved: ${err.message}`
+            : 'Previously created actions could not be retrieved from Forge storage.',
+        );
+      });
+
+    void Promise.all([loadMeta, loadHistory]).finally(() => {
+      if (!cancelled) setLoadingMeta(false);
+    });
 
     return () => {
       cancelled = true;
@@ -459,6 +478,23 @@ export function ActionCenter({
           })
         )}
       </section>
+
+      {/* Non-blocking Audit Storage Warning */}
+      {historyError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-md border border-ds-warning-border bg-ds-warning-bg px-4 py-3 text-xs text-ds-warning-text"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <div>
+            <p className="font-semibold">Action Audit History Unavailable</p>
+            <p className="mt-0.5 leading-relaxed">{historyError}</p>
+            <p className="mt-1 opacity-90">
+              You can still review recommendations and create new Jira tasks normally.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Persisted Audit Trail */}
       {createdHistory.length > 0 && (
