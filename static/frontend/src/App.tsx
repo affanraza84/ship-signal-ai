@@ -19,6 +19,7 @@ import type {
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
 import { DashboardSkeleton, ErrorBanner } from './components/StateViews';
+import { SiteUrlProvider } from './lib/siteUrlContext';
 import { CommandCenter } from './views/CommandCenter';
 import { ReleaseIntelligence } from './views/ReleaseIntelligence';
 import { RiskIntelligence } from './views/RiskIntelligence';
@@ -338,7 +339,8 @@ export function App() {
   };
 
   return (
-    <div className="flex min-h-screen bg-ds-surface-sunken text-ds-text">
+    <SiteUrlProvider value={bootstrap?.context.siteUrl ?? null}>
+      <div className="flex min-h-screen bg-ds-surface-sunken text-ds-text">
       <Sidebar
         activeSection={activeSection}
         onSelect={setActiveSection}
@@ -397,5 +399,6 @@ export function App() {
         </main>
       </div>
     </div>
+    </SiteUrlProvider>
   );
 }

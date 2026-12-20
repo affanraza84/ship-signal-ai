@@ -515,12 +515,14 @@ export async function fetchIssueDetails(
   issueKey: string,
   siteUrl: string | null,
 ): Promise<NormalizedIssue> {
-  const fieldsParam = ISSUE_SEARCH_FIELDS.join(',');
   const response = await api
     .asUser()
-    .requestJira(route`/rest/api/3/issue/${issueKey}?fields=${fieldsParam}`, {
-      headers: { Accept: 'application/json' },
-    });
+    .requestJira(
+      route`/rest/api/3/issue/${issueKey}?fields=summary,status,priority,issuetype,assignee,labels,fixVersions,created,updated,duedate,issuelinks,project,description`,
+      {
+        headers: { Accept: 'application/json' },
+      },
+    );
 
   if (!response.ok) {
     const detail = await parseErrorDetail(response);

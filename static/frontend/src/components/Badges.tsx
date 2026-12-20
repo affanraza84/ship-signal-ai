@@ -1,4 +1,6 @@
 import type { ReadinessTier, RiskSeverity } from '../lib/types';
+import { openExternalUrl } from '../lib/bridge';
+import { useSiteUrl } from '../lib/siteUrlContext';
 
 const READINESS_STYLES: Record<ReadinessTier, string> = {
   GO: 'border-ds-success-border bg-ds-success-bg text-ds-success-text',
@@ -35,6 +37,23 @@ export function SeverityBadge({ severity }: { severity: RiskSeverity }) {
 }
 
 export function EvidenceChip({ issueKey }: { issueKey: string }) {
+  const siteUrl = useSiteUrl();
+
+  if (siteUrl) {
+    const cleanBase = siteUrl.replace(/\/+$/, '');
+    const href = `${cleanBase}/browse/${encodeURIComponent(issueKey)}`;
+    return (
+      <button
+        type="button"
+        onClick={() => void openExternalUrl(href)}
+        title={`Open ${issueKey} in Jira Cloud`}
+        className="inline-flex items-center rounded-[3px] border border-ds-border bg-ds-surface-sunken px-1.5 py-0.5 font-mono text-[11px] font-medium text-ds-text-brand transition-colors hover:border-ds-border-selected hover:bg-ds-selected"
+      >
+        {issueKey}
+      </button>
+    );
+  }
+
   return (
     <span className="inline-flex items-center rounded-[3px] border border-ds-border bg-ds-surface-sunken px-1.5 py-0.5 font-mono text-[11px] font-medium text-ds-text-brand">
       {issueKey}
