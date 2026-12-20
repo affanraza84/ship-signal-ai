@@ -63,9 +63,10 @@ export function Sidebar({
           type="button"
           onClick={onCloseMobile}
           aria-label="Close navigation menu"
-          className="rounded-md p-1 text-ds-text-subtle hover:bg-ds-neutral lg:hidden"
+          title="Close navigation menu"
+          className="rounded-md p-1 text-ds-text-subtle transition-colors hover:bg-ds-neutral hover:text-ds-text lg:hidden"
         >
-          <X className="h-4 w-4" />
+          <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
 

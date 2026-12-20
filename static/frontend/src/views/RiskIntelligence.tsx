@@ -36,6 +36,14 @@ interface RiskIntelligenceProps {
   isAnalyzing: boolean;
 }
 
+const DEFAULT_WEIGHTS: RiskWeights = {
+  criticalBugs: 30,
+  blockedDependencies: 25,
+  highPriorityOpen: 20,
+  incompleteRequirements: 15,
+  ownershipAndStaleness: 10,
+};
+
 export function RiskIntelligence({
   data,
   onRecalculateWeights,
@@ -54,6 +62,7 @@ export function RiskIntelligence({
 
   const { risk, analysis } = data;
   const activeWeights = draftWeights ?? risk.weights;
+  const isDirty = draftWeights !== null;
 
   const updateWeight = (key: keyof RiskWeights, value: number) => {
     setDraftWeights({ ...activeWeights, [key]: value });
@@ -133,18 +142,36 @@ export function RiskIntelligence({
               Weights are automatically normalized to sum to 100 on the backend.
             </p>
           </div>
-          <button
-            type="button"
-            disabled={isAnalyzing}
-            onClick={() => {
-              onRecalculateWeights(activeWeights);
-              setDraftWeights(null);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-[3px] bg-ds-brand-bold px-3 py-1.5 text-xs font-medium text-ds-text-inverse hover:bg-ds-brand-bold-hovered disabled:opacity-60"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${isAnalyzing ? 'animate-spin' : ''}`} />
-            Recalculate
-          </button>
+          <div className="flex items-center gap-2">
+            {isDirty && (
+              <span className="rounded-[3px] border border-ds-warning-border bg-ds-warning-bg px-2 py-0.5 text-[10px] font-semibold uppercase text-ds-warning-text">
+                Unsaved
+              </span>
+            )}
+            <button
+              type="button"
+              disabled={isAnalyzing}
+              onClick={() => {
+                setDraftWeights(null);
+                onRecalculateWeights(DEFAULT_WEIGHTS);
+              }}
+              className="rounded-[3px] border border-ds-border bg-ds-neutral px-3 py-1.5 text-xs font-medium text-ds-text transition-colors hover:bg-ds-neutral-hovered disabled:opacity-60"
+            >
+              Reset defaults
+            </button>
+            <button
+              type="button"
+              disabled={isAnalyzing}
+              onClick={() => {
+                onRecalculateWeights(activeWeights);
+                setDraftWeights(null);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-[3px] bg-ds-brand-bold px-3 py-1.5 text-xs font-medium text-ds-text-inverse transition-colors hover:bg-ds-brand-bold-hovered disabled:opacity-60"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${isAnalyzing ? 'animate-spin' : ''}`} />
+              Recalculate
+            </button>
+          </div>
         </div>
 
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">

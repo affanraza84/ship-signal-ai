@@ -16,6 +16,7 @@ import type {
   ReleaseIssuesPayload,
 } from '../lib/types';
 import { EmptyState, ErrorBanner } from '../components/StateViews';
+import { PriorityText } from '../components/Badges';
 
 interface ReleaseIntelligenceProps {
   projectKey: string | null;
@@ -341,8 +342,15 @@ export function ReleaseIntelligence({
                   return (
                     <tr
                       key={issue.id}
+                      tabIndex={0}
                       onClick={() => void inspectIssue(issue)}
-                      className="cursor-pointer transition-colors hover:bg-ds-surface-hovered"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          void inspectIssue(issue);
+                        }
+                      }}
+                      className="cursor-pointer transition-colors hover:bg-ds-surface-hovered focus-visible:bg-ds-selected/40 focus-visible:outline-none"
                     >
                       <td className="px-4 py-3 whitespace-nowrap">
                         <span className="rounded-[3px] border border-ds-border bg-ds-surface-sunken px-1.5 py-0.5 font-mono text-[11px] font-medium text-ds-text-brand">
@@ -365,8 +373,8 @@ export function ReleaseIntelligence({
                           {issue.status}
                         </span>
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-ds-text">
-                        {issue.priority}
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <PriorityText priority={issue.priority} />
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         {issue.links.length > 0 ? (
@@ -456,7 +464,8 @@ export function ReleaseIntelligence({
                 type="button"
                 onClick={() => setDetailIssue(null)}
                 aria-label="Close issue details"
-                className="rounded-[3px] border border-ds-border bg-ds-neutral p-1.5 text-ds-text-subtle hover:bg-ds-neutral-hovered hover:text-ds-text"
+                title="Close issue details"
+                className="rounded-[3px] border border-ds-border bg-ds-neutral p-1.5 text-ds-text-subtle transition-colors hover:bg-ds-neutral-hovered hover:text-ds-text"
               >
                 <X className="h-4 w-4" />
               </button>

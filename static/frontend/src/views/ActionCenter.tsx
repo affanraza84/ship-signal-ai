@@ -21,6 +21,7 @@ import type {
 } from '../lib/types';
 import { EvidenceChip, PriorityText, SeverityBadge } from '../components/Badges';
 import { EmptyState, ErrorBanner } from '../components/StateViews';
+import { Select, type SelectOption } from '../components/Select';
 
 interface ActionCenterProps {
   data: ReleaseAnalysisPayload | null;
@@ -216,9 +217,10 @@ export function ActionCenter({
               type="button"
               onClick={() => setConfirming(null)}
               aria-label="Cancel issue creation"
-              className="rounded-[3px] border border-ds-border bg-ds-neutral p-1 text-ds-text-subtle hover:bg-ds-neutral-hovered"
+              title="Cancel issue creation"
+              className="rounded-[3px] border border-ds-border bg-ds-neutral p-1 text-ds-text-subtle transition-colors hover:bg-ds-neutral-hovered hover:text-ds-text"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
 
@@ -232,57 +234,58 @@ export function ActionCenter({
                 value={draftSummary}
                 onChange={(e) => setDraftSummary(e.target.value)}
                 maxLength={255}
-                className="mt-1 w-full rounded-[3px] border border-ds-border bg-ds-surface-input px-3 py-2 text-xs text-ds-text focus:border-ds-border-focused focus:outline-none"
+                aria-invalid={draftSummary.trim().length < 3}
+                className="mt-1 h-9 w-full rounded-[3px] border border-ds-border bg-ds-surface-input px-3 text-xs text-ds-text focus:border-ds-border-focused focus:outline-none"
               />
+              {draftSummary.trim().length < 3 && (
+                <span className="mt-1 block text-[11px] text-ds-danger-text">
+                  Summary must be at least 3 characters.
+                </span>
+              )}
             </label>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label className="block">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-ds-text-subtle">
+              <div className="space-y-1">
+                <span className="block text-[11px] font-semibold uppercase tracking-wider text-ds-text-subtle">
                   Issue Type
                 </span>
-                <select
+                <Select
                   value={draftIssueType}
-                  onChange={(e) => setDraftIssueType(e.target.value)}
-                  className="mt-1 w-full rounded-[3px] border border-ds-border bg-ds-surface-input px-3 py-2 text-xs text-ds-text focus:border-ds-border-focused focus:outline-none"
-                >
-                  {issueTypes.length > 0 ? (
-                    issueTypes.map((t) => (
-                      <option key={t.id} value={t.name} className="bg-ds-surface text-ds-text">
-                        {t.name}
-                      </option>
-                    ))
-                  ) : (
-                    <>
-                      <option value="Task" className="bg-ds-surface text-ds-text">
-                        Task
-                      </option>
-                      <option value="Bug" className="bg-ds-surface text-ds-text">
-                        Bug
-                      </option>
-                    </>
-                  )}
-                </select>
-              </label>
+                  onChange={setDraftIssueType}
+                  ariaLabel="Select Jira issue type"
+                  fullWidth
+                  options={
+                    (issueTypes.length > 0
+                      ? issueTypes.map((t) => ({
+                          value: t.name,
+                          label: t.name,
+                          description: t.description ?? undefined,
+                        }))
+                      : [
+                          { value: 'Task', label: 'Task' },
+                          { value: 'Bug', label: 'Bug' },
+                        ]) satisfies SelectOption[]
+                  }
+                />
+              </div>
 
-              <label className="block">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-ds-text-subtle">
+              <div className="space-y-1">
+                <span className="block text-[11px] font-semibold uppercase tracking-wider text-ds-text-subtle">
                   Priority
                 </span>
-                <select
+                <Select
                   value={draftPriority}
-                  onChange={(e) =>
-                    setDraftPriority(e.target.value as 'Highest' | 'High' | 'Medium' | 'Low')
+                  onChange={(val) =>
+                    setDraftPriority(val as 'Highest' | 'High' | 'Medium' | 'Low')
                   }
-                  className="mt-1 w-full rounded-[3px] border border-ds-border bg-ds-surface-input px-3 py-2 text-xs text-ds-text focus:border-ds-border-focused focus:outline-none"
-                >
-                  {(['Highest', 'High', 'Medium', 'Low'] as const).map((p) => (
-                    <option key={p} value={p} className="bg-ds-surface text-ds-text">
-                      {p}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  ariaLabel="Select Jira issue priority"
+                  fullWidth
+                  options={(['Highest', 'High', 'Medium', 'Low'] as const).map((p) => ({
+                    value: p,
+                    label: p,
+                  }))}
+                />
+              </div>
             </div>
 
             <label className="block">

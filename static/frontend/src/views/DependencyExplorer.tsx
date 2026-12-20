@@ -109,7 +109,10 @@ export function DependencyExplorer({ data }: DependencyExplorerProps) {
           </span>
         </div>
 
-        <div className="mt-4 overflow-x-auto rounded-md border border-ds-border bg-ds-surface-sunken">
+        <p className="mt-2 text-[11px] text-ds-text-subtlest sm:hidden">
+          Scroll horizontally to view all dependency tiers.
+        </p>
+        <div className="mt-2 overflow-x-auto rounded-md border border-ds-border bg-ds-surface-sunken sm:mt-4">
           <svg
             width={svgWidth}
             height={svgHeight}
@@ -222,13 +225,14 @@ export function DependencyExplorer({ data }: DependencyExplorerProps) {
                   onClick={() => setSelectedKey(node.key)}
                   role="button"
                   tabIndex={0}
+                  aria-label={`${node.key}: ${node.summary}`}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
                       setSelectedKey(node.key);
                     }
                   }}
-                  style={{ cursor: 'pointer' }}
+                  className="focus-visible:outline-none"
                 >
                   <rect
                     width={NODE_W}

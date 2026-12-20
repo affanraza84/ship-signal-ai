@@ -99,6 +99,7 @@ export function CommandCenter({ data, onNavigate }: CommandCenterProps) {
           icon={<Gauge className="h-4 w-4" />}
           accent={kpiAccent}
           meta={<ReadinessBadge tier={risk.tier} />}
+          progressPct={risk.readinessScore}
         />
         <KpiCard
           label="Critical Bugs"
@@ -120,6 +121,7 @@ export function CommandCenter({ data, onNavigate }: CommandCenterProps) {
           detail={`${risk.metrics.completedIssues} of ${risk.metrics.totalIssues} Jira issues Done.`}
           icon={<CheckCircle2 className="h-4 w-4" />}
           accent="teal"
+          progressPct={risk.metrics.completionPct}
         />
       </section>
 
@@ -171,6 +173,25 @@ export function CommandCenter({ data, onNavigate }: CommandCenterProps) {
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-ds-border pt-2.5 text-[11px] text-ds-text-subtlest">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-ds-danger-bold" aria-hidden="true" />
+              Critical
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-ds-warning-bold" aria-hidden="true" />
+              High
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-ds-brand-bold" aria-hidden="true" />
+              Medium
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-ds-border-bold" aria-hidden="true" />
+              Low
+            </span>
           </div>
         </div>
 

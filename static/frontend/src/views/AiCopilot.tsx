@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Loader2, Send, Sparkles } from 'lucide-react';
+import { Loader2, Send, Sparkles, User } from 'lucide-react';
 import { askCopilot } from '../lib/bridge';
 import type { ReleaseAnalysisPayload } from '../lib/types';
 import { EvidenceChip } from '../components/Badges';
@@ -121,15 +121,35 @@ export function AiCopilot({ data, projectKey, versionId }: AiCopilotProps) {
           {allMessages.map((msg) => (
             <div
               key={msg.id}
-              className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+              className={`flex items-start gap-2.5 ${
+                msg.role === 'user' ? 'flex-row-reverse' : 'flex-row'
+              }`}
             >
+              <span
+                aria-hidden="true"
+                className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${
+                  msg.role === 'user'
+                    ? 'border-ds-border-selected bg-ds-selected text-ds-text-selected'
+                    : 'border-ds-border bg-ds-neutral text-ds-text-subtle'
+                }`}
+              >
+                {msg.role === 'user' ? (
+                  <User className="h-3.5 w-3.5" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5" />
+                )}
+              </span>
+
               <div
-                className={`max-w-[85%] rounded-lg border px-4 py-3 text-xs leading-relaxed ${
+                className={`max-w-[82%] rounded-lg border px-4 py-3 text-xs leading-relaxed ${
                   msg.role === 'user'
                     ? 'border-ds-border-selected bg-ds-selected text-ds-text'
                     : 'border-ds-border bg-ds-surface-sunken text-ds-text'
                 }`}
               >
+                <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-ds-text-subtlest">
+                  {msg.role === 'user' ? 'You' : 'ShipSignal Analyst'}
+                </p>
                 <p>{msg.content}</p>
                 {msg.evidenceKeys.length > 0 && (
                   <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-ds-border pt-2">
@@ -144,6 +164,21 @@ export function AiCopilot({ data, projectKey, versionId }: AiCopilotProps) {
               </div>
             </div>
           ))}
+
+          {asking && (
+            <div className="flex items-start gap-2.5" role="status" aria-live="polite">
+              <span
+                aria-hidden="true"
+                className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-ds-border bg-ds-neutral text-ds-text-subtle"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+              </span>
+              <div className="inline-flex items-center gap-2 rounded-lg border border-ds-border bg-ds-surface-sunken px-3.5 py-2.5 text-xs text-ds-text-subtle">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-ds-text-brand" />
+                Analyzing verified Jira snapshot…
+              </div>
+            </div>
+          )}
         </div>
 
         <form
