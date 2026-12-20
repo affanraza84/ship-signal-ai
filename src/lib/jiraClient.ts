@@ -1,6 +1,7 @@
 import api, { route } from '@forge/api';
 import type {
   ApiErrorPayload,
+  CreatableIssueType,
   NormalizedIssue,
   NormalizedIssueLink,
   NormalizedVersion,
@@ -533,4 +534,154 @@ export async function fetchIssueDetails(
 
   const raw = (await response.json()) as RawJiraIssue;
   return normalizeIssue(raw, siteUrl);
+}
+
+interface RawCreateMetaIssueTypesResponse {
+  issueTypes?: Array<{
+    id: string;
+    name: string;
+    description?: string;
+    subtask?: boolean;
+  }>;
+  values?: Array<{
+    id: string;
+    name: string;
+    description?: string;
+    subtask?: boolean;
+  }>;
+}
+
+export async function fetchCreatableIssueTypes(
+  projectKey: string,
+): Promise<CreatableIssueType[]> {
+  const response = await api
+    .asUser()
+    .requestJira(route`/rest/api/3/issue/createmeta/${projectKey}/issuetypes`, {
+      headers: { Accept: 'application/json' },
+    });
+
+  if (!response.ok) {
+    const detail = await parseErrorDetail(response);
+    throw new JiraApiError(
+      mapJiraStatusToError(
+        response.status,
+        detail || `Failed to load issue types for project ${projectKey} (HTTP ${response.status}).`,
+      ),
+    );
+  }
+
+  const data = (await response.json()) as RawCreateMetaIssueTypesResponse;
+  const list = Array.isArray(data.issueTypes)
+    ? data.issueTypes
+    : Array.isArray(data.values)
+      ? data.values
+      : [];
+
+  return list
+    .filter((item) => !item.subtask)
+    .map((item) => ({
+      id: item.id,
+      name: item.name,
+      description: item.description?.trim() ? item.description.trim() : null,
+      subtask: Boolean(item.subtask),
+    }));
+}
+
+function toAdfDocument(text: string): {
+  type: 'doc';
+  version: 1;
+  content: Array<{
+    type: 'paragraph';
+    content: Array<{ type: 'text'; text: string }>;
+  }>;
+} {
+  const paragraphs = text
+    .split(/\r?\n+/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+
+  if (paragraphs.length === 0) {
+    return {
+      type: 'doc',
+      version: 1,
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: 'Created from ShipSignal AI Action Center.' }],
+        },
+      ],
+    };
+  }
+
+  return {
+    type: 'doc',
+    version: 1,
+    content: paragraphs.map((line) => ({
+      type: 'paragraph',
+      content: [{ type: 'text', text: line }],
+    })),
+  };
+}
+
+export async function createJiraIssue(params: {
+  projectKey: string;
+  versionId?: string | null;
+  summary: string;
+  description?: string;
+  issueTypeName: string;
+  priorityName?: string;
+  labels?: string[];
+  evidenceKeys?: string[];
+  siteUrl: string | null;
+}): Promise<{ id: string; key: string; browseUrl: string | null }> {
+  const evidenceBlock =
+    params.evidenceKeys && params.evidenceKeys.length > 0
+      ? `\n\nEvidence Jira Issues: ${params.evidenceKeys.join(', ')}`
+      : '';
+  const fullDescription = `${(params.description ?? '').trim()}${evidenceBlock}`.trim();
+
+  const fields: Record<string, unknown> = {
+    project: { key: params.projectKey },
+    summary: params.summary,
+    issuetype: { name: params.issueTypeName },
+    description: toAdfDocument(fullDescription),
+  };
+
+  if (params.priorityName) {
+    fields.priority = { name: params.priorityName };
+  }
+  if (params.labels && params.labels.length > 0) {
+    fields.labels = Array.from(new Set(['shipsignal-ai', ...params.labels]));
+  } else {
+    fields.labels = ['shipsignal-ai'];
+  }
+  if (params.versionId && /^\d+$/.test(params.versionId)) {
+    fields.fixVersions = [{ id: params.versionId }];
+  }
+
+  const response = await api.asUser().requestJira(route`/rest/api/3/issue`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ fields }),
+  });
+
+  if (!response.ok) {
+    const detail = await parseErrorDetail(response);
+    throw new JiraApiError(
+      mapJiraStatusToError(
+        response.status,
+        detail || `Jira rejected issue creation (HTTP ${response.status}).`,
+      ),
+    );
+  }
+
+  const created = (await response.json()) as { id: string; key: string };
+  return {
+    id: created.id,
+    key: created.key,
+    browseUrl: buildBrowseUrl(params.siteUrl, created.key),
+  };
 }

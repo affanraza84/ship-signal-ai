@@ -7,6 +7,7 @@ import {
   buildDeterministicAnalysis,
   enforceEvidenceGrounding,
 } from '../src/lib/aiAnalysis';
+import { CreateActionIssueInputSchema } from '../src/lib/schemas';
 import type { NormalizedIssue } from '../src/types/contracts';
 
 const FIXED_NOW = new Date('2026-12-21T00:00:00.000Z');
@@ -280,5 +281,42 @@ describe('AI Analysis Layer & Guardrails', () => {
     assert.equal(reply.aiAvailable, false);
     assert.deepEqual(reply.evidenceKeys, ['COP-1']);
     assert.ok(reply.answer.includes('COP-1'));
+  });
+});
+
+describe('Action Center Write Validation Boundary', () => {
+  it('rejects issue creation unless confirmed is explicitly true', () => {
+    const missing = CreateActionIssueInputSchema.safeParse({
+      projectKey: 'PAY',
+      recommendationId: 'rec-1',
+      summary: 'Resolve critical bug',
+      issueTypeName: 'Task',
+    });
+    assert.equal(missing.success, false);
+
+    const falseFlag = CreateActionIssueInputSchema.safeParse({
+      projectKey: 'PAY',
+      recommendationId: 'rec-1',
+      summary: 'Resolve critical bug',
+      issueTypeName: 'Task',
+      confirmed: false,
+    });
+    assert.equal(falseFlag.success, false);
+  });
+
+  it('accepts valid explicitly confirmed Jira issue payloads', () => {
+    const valid = CreateActionIssueInputSchema.safeParse({
+      projectKey: 'PAY',
+      versionId: '10042',
+      recommendationId: 'rec-1',
+      summary: 'Escalate external blocker EXT-99',
+      description: 'Unblocks PAY-2 before release freeze.',
+      issueTypeName: 'Task',
+      priorityName: 'Highest',
+      labels: ['release-risk'],
+      evidenceKeys: ['EXT-99', 'PAY-2'],
+      confirmed: true,
+    });
+    assert.equal(valid.success, true);
   });
 });

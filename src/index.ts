@@ -3,6 +3,8 @@ import type {
   ApiErrorPayload,
   BootstrapResponse,
   CopilotAnswerPayload,
+  CreatableIssueType,
+  CreatedActionRecord,
   NormalizedIssue,
   NormalizedVersion,
   ProjectSummary,
@@ -13,14 +15,19 @@ import type {
 import {
   AnalyzeReleaseInputSchema,
   AskCopilotInputSchema,
+  CreateActionIssueInputSchema,
+  GetCreateIssueMetadataInputSchema,
   GetIssueDetailsInputSchema,
   GetProjectVersionsInputSchema,
   GetReleaseIssuesInputSchema,
+  ListCreatedActionsInputSchema,
   ProjectKeySchema,
 } from './lib/schemas';
 import {
   JiraApiError,
+  createJiraIssue,
   fetchAccessibleProjects,
+  fetchCreatableIssueTypes,
   fetchIssueDetails,
   fetchProjectSummary,
   fetchProjectVersions,
@@ -29,6 +36,7 @@ import {
 import { buildDependencyGraph } from './lib/dependencyGraph';
 import { evaluateReleaseRisk } from './lib/riskEngine';
 import { answerCopilotQuestion, generateReleaseAnalysis } from './lib/aiAnalysis';
+import { appendCreatedAction, getCreatedActionsForProject } from './lib/storage';
 
 const APP_VERSION = '0.2.0';
 
@@ -311,6 +319,96 @@ resolver.define(
       });
 
       return okEnvelope(answer);
+    } catch (err) {
+      return failEnvelope(toErrorPayload(err));
+    }
+  },
+);
+
+resolver.define(
+  'getCreateIssueMetadata',
+  async ({ payload }): Promise<ResultEnvelope<CreatableIssueType[]>> => {
+    const parsed = GetCreateIssueMetadataInputSchema.safeParse(payload);
+    if (!parsed.success) {
+      return failEnvelope({
+        code: 'VALIDATION_ERROR',
+        message: parsed.error.issues[0]?.message ?? 'Invalid projectKey input.',
+      });
+    }
+
+    try {
+      const issueTypes = await fetchCreatableIssueTypes(parsed.data.projectKey);
+      return okEnvelope(issueTypes);
+    } catch (err) {
+      return failEnvelope(toErrorPayload(err));
+    }
+  },
+);
+
+resolver.define(
+  'createActionIssue',
+  async ({ payload, context }): Promise<ResultEnvelope<CreatedActionRecord>> => {
+    const parsed = CreateActionIssueInputSchema.safeParse(payload);
+    if (!parsed.success) {
+      return failEnvelope({
+        code: 'VALIDATION_ERROR',
+        message:
+          parsed.error.issues[0]?.message ?? 'Invalid issue creation payload.',
+      });
+    }
+
+    const ctx = (context ?? {}) as ForgeResolverContext;
+    try {
+      const created = await createJiraIssue({
+        projectKey: parsed.data.projectKey,
+        versionId: parsed.data.versionId ?? null,
+        summary: parsed.data.summary,
+        description: parsed.data.description,
+        issueTypeName: parsed.data.issueTypeName,
+        priorityName: parsed.data.priorityName,
+        labels: parsed.data.labels,
+        evidenceKeys: parsed.data.evidenceKeys,
+        siteUrl: ctx.siteUrl ?? null,
+      });
+
+      const record: CreatedActionRecord = {
+        id: `act-${Date.now()}-${created.key}`,
+        projectKey: parsed.data.projectKey,
+        versionId: parsed.data.versionId ?? null,
+        recommendationId: parsed.data.recommendationId,
+        issueId: created.id,
+        issueKey: created.key,
+        summary: parsed.data.summary,
+        issueTypeName: parsed.data.issueTypeName,
+        priorityName: parsed.data.priorityName ?? 'Medium',
+        evidenceKeys: parsed.data.evidenceKeys ?? [],
+        browseUrl: created.browseUrl,
+        createdByAccountId: ctx.accountId ?? null,
+        createdAt: new Date().toISOString(),
+      };
+
+      await appendCreatedAction(record);
+      return okEnvelope(record);
+    } catch (err) {
+      return failEnvelope(toErrorPayload(err));
+    }
+  },
+);
+
+resolver.define(
+  'listCreatedActions',
+  async ({ payload }): Promise<ResultEnvelope<CreatedActionRecord[]>> => {
+    const parsed = ListCreatedActionsInputSchema.safeParse(payload);
+    if (!parsed.success) {
+      return failEnvelope({
+        code: 'VALIDATION_ERROR',
+        message: parsed.error.issues[0]?.message ?? 'Invalid projectKey input.',
+      });
+    }
+
+    try {
+      const records = await getCreatedActionsForProject(parsed.data.projectKey);
+      return okEnvelope(records);
     } catch (err) {
       return failEnvelope(toErrorPayload(err));
     }

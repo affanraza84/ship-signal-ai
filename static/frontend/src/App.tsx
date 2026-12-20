@@ -326,7 +326,14 @@ export function App() {
       case 'dependency-explorer':
         return <DependencyExplorer data={analysisPayload} />;
       case 'action-center':
-        return <ActionCenter data={analysisPayload} />;
+        return (
+          <ActionCenter
+            data={analysisPayload}
+            projectKey={selectedProjectKey}
+            versionId={selectedVersionId}
+            onIssueCreated={handleRefresh}
+          />
+        );
     }
   };
 

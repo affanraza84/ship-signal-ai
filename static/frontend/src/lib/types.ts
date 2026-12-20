@@ -261,3 +261,26 @@ export interface CopilotAnswerPayload {
   availabilityNote: string;
   answeredAt: string;
 }
+
+export interface CreatableIssueType {
+  id: string;
+  name: string;
+  description: string | null;
+  subtask: boolean;
+}
+
+export interface CreatedActionRecord {
+  id: string;
+  projectKey: string;
+  versionId: string | null;
+  recommendationId: string;
+  issueId: string;
+  issueKey: string;
+  summary: string;
+  issueTypeName: string;
+  priorityName: string;
+  evidenceKeys: string[];
+  browseUrl: string | null;
+  createdByAccountId: string | null;
+  createdAt: string;
+}

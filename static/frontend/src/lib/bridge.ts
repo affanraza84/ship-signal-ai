@@ -3,6 +3,8 @@ import type {
   BootstrapResponse,
   BridgeProjectContext,
   CopilotAnswerPayload,
+  CreatableIssueType,
+  CreatedActionRecord,
   NormalizedIssue,
   NormalizedVersion,
   ProjectSummary,
@@ -85,4 +87,35 @@ export async function askCopilot(params: {
 
 export async function openExternalUrl(url: string): Promise<void> {
   await router.open(url);
+}
+
+export async function getCreateIssueMetadata(
+  projectKey: string,
+): Promise<ResultEnvelope<CreatableIssueType[]>> {
+  return invoke<ResultEnvelope<CreatableIssueType[]>>('getCreateIssueMetadata', {
+    projectKey,
+  });
+}
+
+export async function createActionIssue(params: {
+  projectKey: string;
+  versionId: string | null;
+  recommendationId: string;
+  summary: string;
+  description?: string;
+  issueTypeName: string;
+  priorityName?: 'Highest' | 'High' | 'Medium' | 'Low';
+  labels?: string[];
+  evidenceKeys?: string[];
+  confirmed: true;
+}): Promise<ResultEnvelope<CreatedActionRecord>> {
+  return invoke<ResultEnvelope<CreatedActionRecord>>('createActionIssue', params);
+}
+
+export async function listCreatedActions(
+  projectKey: string,
+): Promise<ResultEnvelope<CreatedActionRecord[]>> {
+  return invoke<ResultEnvelope<CreatedActionRecord[]>>('listCreatedActions', {
+    projectKey,
+  });
 }

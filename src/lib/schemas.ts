@@ -63,6 +63,31 @@ export const AskCopilotInputSchema = z.object({
   question: z.string().trim().min(2, 'Question is too short').max(600, 'Question is too long'),
 });
 
+export const GetCreateIssueMetadataInputSchema = z.object({
+  projectKey: ProjectKeySchema,
+});
+
+export const CreateActionIssueInputSchema = z.object({
+  projectKey: ProjectKeySchema,
+  versionId: z
+    .union([VersionIdSchema, z.literal('unversioned'), z.null()])
+    .optional(),
+  recommendationId: z.string().trim().min(1).max(128),
+  summary: z.string().trim().min(3, 'Summary must be at least 3 characters').max(255),
+  description: z.string().trim().max(4000).optional(),
+  issueTypeName: z.string().trim().min(1).max(64),
+  priorityName: z.enum(['Highest', 'High', 'Medium', 'Low']).optional(),
+  labels: z.array(z.string().trim().min(1).max(64).regex(/^\S+$/, 'Labels cannot contain spaces')).max(10).optional(),
+  evidenceKeys: z.array(IssueKeySchema).max(20).optional(),
+  confirmed: z.literal(true, {
+    errorMap: () => ({ message: 'Explicit user confirmation is required before creating a Jira issue.' }),
+  }),
+});
+
+export const ListCreatedActionsInputSchema = z.object({
+  projectKey: ProjectKeySchema,
+});
+
 export const RiskSeveritySchema = z.enum(['critical', 'high', 'medium', 'low']);
 
 export const AiReleaseAnalysisSchema = z.object({

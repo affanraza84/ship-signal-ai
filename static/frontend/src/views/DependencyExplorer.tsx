@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { AlertTriangle, ArrowRight, ExternalLink, GitBranch } from 'lucide-react';
 import type { DependencyNode, ReleaseAnalysisPayload } from '../lib/types';
 import { EvidenceChip, PriorityText } from '../components/Badges';
@@ -8,10 +8,50 @@ interface DependencyExplorerProps {
   data: ReleaseAnalysisPayload | null;
 }
 
+const NODE_W = 168;
+const NODE_H = 54;
+const COL_GAP = 104;
+const ROW_GAP = 22;
+const PAD_X = 24;
+const PAD_Y = 24;
+
 export function DependencyExplorer({ data }: DependencyExplorerProps) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
-  if (!data) {
+  const dependencies = data?.dependencies ?? null;
+
+  const { upstream, blockedMid, downstream, positions, svgWidth, svgHeight } = useMemo(() => {
+    const nodes = dependencies?.nodes ?? [];
+    const up = nodes.filter((node) => node.blockedBy.length === 0);
+    const mid = nodes.filter((node) => node.blockedBy.length > 0 && node.blocks.length > 0);
+    const down = nodes.filter((node) => node.blockedBy.length > 0 && node.blocks.length === 0);
+
+    const cols = [up, mid, down];
+    const maxRows = Math.max(1, ...cols.map((c) => c.length));
+    const width = PAD_X * 2 + 3 * NODE_W + 2 * COL_GAP;
+    const height = PAD_Y * 2 + maxRows * NODE_H + (maxRows - 1) * ROW_GAP;
+
+    const pos = new Map<string, { x: number; y: number }>();
+    cols.forEach((colNodes, colIdx) => {
+      const colHeight = colNodes.length * NODE_H + Math.max(0, colNodes.length - 1) * ROW_GAP;
+      const startY = PAD_Y + Math.max(0, (height - PAD_Y * 2 - colHeight) / 2);
+      const x = PAD_X + colIdx * (NODE_W + COL_GAP);
+      colNodes.forEach((n, rowIdx) => {
+        pos.set(n.key, { x, y: startY + rowIdx * (NODE_H + ROW_GAP) });
+      });
+    });
+
+    return {
+      upstream: up,
+      blockedMid: mid,
+      downstream: down,
+      positions: pos,
+      svgWidth: width,
+      svgHeight: height,
+    };
+  }, [dependencies]);
+
+  if (!data || !dependencies) {
     return (
       <EmptyState
         title="No Dependency Graph Loaded"
@@ -19,8 +59,6 @@ export function DependencyExplorer({ data }: DependencyExplorerProps) {
       />
     );
   }
-
-  const { dependencies } = data;
 
   if (dependencies.nodes.length === 0) {
     return (
@@ -33,64 +71,6 @@ export function DependencyExplorer({ data }: DependencyExplorerProps) {
 
   const selectedNode: DependencyNode =
     dependencies.nodes.find((node) => node.key === selectedKey) ?? dependencies.nodes[0]!;
-
-  const upstream = dependencies.nodes.filter((node) => node.blockedBy.length === 0);
-  const blockedMid = dependencies.nodes.filter(
-    (node) => node.blockedBy.length > 0 && node.blocks.length > 0,
-  );
-  const downstream = dependencies.nodes.filter(
-    (node) => node.blockedBy.length > 0 && node.blocks.length === 0,
-  );
-
-  const renderLane = (title: string, description: string, nodes: DependencyNode[]) => (
-    <div className="rounded-lg border border-ds-border bg-ds-surface-sunken p-4">
-      <div className="mb-3">
-        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-ds-text-subtle">
-          {title} ({nodes.length})
-        </h3>
-        <p className="mt-0.5 text-[11px] text-ds-text-subtlest">{description}</p>
-      </div>
-      {nodes.length === 0 ? (
-        <p className="text-xs text-ds-text-subtlest">None in this tier.</p>
-      ) : (
-        <div className="space-y-2.5">
-          {nodes.map((node) => {
-            const isSelected = node.key === selectedNode.key;
-            return (
-              <button
-                key={node.key}
-                type="button"
-                onClick={() => setSelectedKey(node.key)}
-                aria-pressed={isSelected}
-                className={`w-full rounded-md border p-3 text-left transition-colors ${
-                  isSelected
-                    ? 'border-ds-border-selected bg-ds-selected/60 shadow-ds-raised'
-                    : 'border-ds-border bg-ds-surface-raised hover:bg-ds-surface-hovered'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <EvidenceChip issueKey={node.key} />
-                  {node.isExternal && (
-                    <span className="inline-flex items-center gap-1 rounded-[3px] border border-ds-warning-border bg-ds-warning-bg px-1.5 py-0.5 text-[10px] font-semibold uppercase text-ds-warning-text">
-                      <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
-                      External
-                    </span>
-                  )}
-                </div>
-                <p className="mt-2 line-clamp-2 text-xs font-medium text-ds-text">
-                  {node.summary}
-                </p>
-                <div className="mt-2 flex items-center justify-between gap-2 text-[10px] text-ds-text-subtlest">
-                  <span className="truncate">{node.projectKey}</span>
-                  <span>{node.status}</span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
 
   return (
     <div className="space-y-5">
@@ -114,25 +94,200 @@ export function DependencyExplorer({ data }: DependencyExplorerProps) {
         </div>
       )}
 
+      {/* Interactive SVG Graph */}
       <section className="rounded-lg border border-ds-border bg-ds-surface-raised p-5 shadow-ds-raised">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ds-border pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ds-border pb-3">
           <div className="flex items-center gap-2">
             <GitBranch className="h-4 w-4 text-ds-text-brand" aria-hidden="true" />
-            <h2 className="text-sm font-semibold text-ds-text">Live Blocker Chain Map</h2>
+            <h2 className="text-sm font-semibold text-ds-text">
+              Live Jira Issue Dependency Graph
+            </h2>
           </div>
           <span className="text-xs text-ds-text-subtlest">
-            {dependencies.nodes.length} linked issues · {dependencies.externalBlockers.length}{' '}
-            external blocker{dependencies.externalBlockers.length === 1 ? '' : 's'}
+            {dependencies.nodes.length} nodes · {dependencies.edges.length} blocker edges ·{' '}
+            {dependencies.externalBlockers.length} external
           </span>
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
-          {renderLane('1. Upstream Roots', 'No unresolved blockers inside scope', upstream)}
-          {renderLane('2. Intermediate Blockers', 'Propagating delays downstream', blockedMid)}
-          {renderLane('3. Downstream Impact', 'Blocked leaf tasks waiting', downstream)}
+        <div className="mt-4 overflow-x-auto rounded-md border border-ds-border bg-ds-surface-sunken">
+          <svg
+            width={svgWidth}
+            height={svgHeight}
+            viewBox={`0 0 ${svgWidth} ${svgHeight}`}
+            role="img"
+            aria-label="Jira blocker dependency graph"
+            className="block min-w-full"
+          >
+            <defs>
+              <marker
+                id="dep-arrow"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="6"
+                markerHeight="6"
+                orient="auto-start-reverse"
+              >
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--ds-border-bold, #758195)" />
+              </marker>
+              <marker
+                id="dep-arrow-active"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="6"
+                markerHeight="6"
+                orient="auto-start-reverse"
+              >
+                <path
+                  d="M 0 0 L 10 5 L 0 10 z"
+                  fill="var(--ds-background-brand-bold, #0c66e4)"
+                />
+              </marker>
+            </defs>
+
+            {/* Column labels */}
+            <text
+              x={PAD_X + NODE_W / 2}
+              y={14}
+              textAnchor="middle"
+              fontSize="10"
+              fontWeight="600"
+              fill="var(--ds-text-subtlest, #626f86)"
+            >
+              UPSTREAM ROOTS ({upstream.length})
+            </text>
+            <text
+              x={PAD_X + NODE_W + COL_GAP + NODE_W / 2}
+              y={14}
+              textAnchor="middle"
+              fontSize="10"
+              fontWeight="600"
+              fill="var(--ds-text-subtlest, #626f86)"
+            >
+              INTERMEDIATE ({blockedMid.length})
+            </text>
+            <text
+              x={PAD_X + 2 * (NODE_W + COL_GAP) + NODE_W / 2}
+              y={14}
+              textAnchor="middle"
+              fontSize="10"
+              fontWeight="600"
+              fill="var(--ds-text-subtlest, #626f86)"
+            >
+              DOWNSTREAM ({downstream.length})
+            </text>
+
+            {/* Directed edges */}
+            {dependencies.edges.map((edge) => {
+              const fromPos = positions.get(edge.from);
+              const toPos = positions.get(edge.to);
+              if (!fromPos || !toPos) return null;
+
+              const isHighlighted =
+                edge.from === selectedNode.key || edge.to === selectedNode.key;
+              const x1 = fromPos.x + NODE_W;
+              const y1 = fromPos.y + NODE_H / 2;
+              const x2 = toPos.x;
+              const y2 = toPos.y + NODE_H / 2;
+              const midX = (x1 + x2) / 2;
+
+              return (
+                <path
+                  key={`${edge.from}->${edge.to}`}
+                  d={`M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}`}
+                  fill="none"
+                  stroke={
+                    isHighlighted
+                      ? 'var(--ds-background-brand-bold, #0c66e4)'
+                      : 'var(--ds-border-bold, #758195)'
+                  }
+                  strokeWidth={isHighlighted ? 2.2 : 1.4}
+                  strokeOpacity={isHighlighted ? 0.95 : 0.55}
+                  markerEnd={isHighlighted ? 'url(#dep-arrow-active)' : 'url(#dep-arrow)'}
+                />
+              );
+            })}
+
+            {/* Nodes */}
+            {dependencies.nodes.map((node) => {
+              const pos = positions.get(node.key);
+              if (!pos) return null;
+              const isSelected = node.key === selectedNode.key;
+
+              return (
+                <g
+                  key={node.key}
+                  transform={`translate(${pos.x}, ${pos.y})`}
+                  onClick={() => setSelectedKey(node.key)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedKey(node.key);
+                    }
+                  }}
+                  style={{ cursor: 'pointer' }}
+                >
+                  <rect
+                    width={NODE_W}
+                    height={NODE_H}
+                    rx={6}
+                    fill={
+                      isSelected
+                        ? 'var(--ds-background-selected, #e9f2ff)'
+                        : 'var(--ds-surface-raised, #ffffff)'
+                    }
+                    stroke={
+                      isSelected
+                        ? 'var(--ds-border-selected, #0c66e4)'
+                        : node.isExternal
+                          ? 'var(--ds-border-warning, #f5cd47)'
+                          : 'var(--ds-border, rgba(9, 30, 66, 0.14))'
+                    }
+                    strokeWidth={isSelected ? 2 : 1.2}
+                  />
+                  <text
+                    x={10}
+                    y={20}
+                    fontSize="11"
+                    fontWeight="700"
+                    fontFamily="ui-monospace, monospace"
+                    fill="var(--ds-text-brand, #0c66e4)"
+                  >
+                    {node.key}
+                  </text>
+                  {node.isExternal && (
+                    <text
+                      x={NODE_W - 10}
+                      y={20}
+                      textAnchor="end"
+                      fontSize="9"
+                      fontWeight="600"
+                      fill="var(--ds-text-warning, #7f5f01)"
+                    >
+                      EXT
+                    </text>
+                  )}
+                  <text
+                    x={10}
+                    y={38}
+                    fontSize="10"
+                    fill="var(--ds-text-subtle, #44546f)"
+                  >
+                    {node.summary.length > 24
+                      ? `${node.summary.slice(0, 23)}…`
+                      : node.summary}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
         </div>
       </section>
 
+      {/* Selected Node Detail */}
       <section className="rounded-lg border border-ds-border bg-ds-surface-raised p-5 shadow-ds-raised">
         <div className="flex flex-wrap items-center gap-2">
           <EvidenceChip issueKey={selectedNode.key} />
@@ -140,6 +295,12 @@ export function DependencyExplorer({ data }: DependencyExplorerProps) {
             {selectedNode.status}
           </span>
           <PriorityText priority={selectedNode.priority} />
+          {selectedNode.isExternal && (
+            <span className="inline-flex items-center gap-1 rounded-[3px] border border-ds-warning-border bg-ds-warning-bg px-1.5 py-0.5 text-[10px] font-semibold uppercase text-ds-warning-text">
+              <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
+              External
+            </span>
+          )}
         </div>
         <h3 className="mt-2.5 text-sm font-semibold text-ds-text">{selectedNode.summary}</h3>
         <p className="mt-1 text-xs text-ds-text-subtle">
