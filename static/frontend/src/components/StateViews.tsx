@@ -1,17 +1,4 @@
-import { AlertTriangle, Inbox, Info } from 'lucide-react';
-import { SAMPLE_DATA_NOTICE } from '../data/sampleData';
-
-export function SampleDataBanner() {
-  return (
-    <div
-      role="status"
-      className="flex items-start gap-2.5 rounded-md border border-ds-warning-border bg-ds-warning-bg px-3.5 py-2.5 text-xs text-ds-warning-text"
-    >
-      <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-      <span>{SAMPLE_DATA_NOTICE}</span>
-    </div>
-  );
-}
+import { AlertTriangle, Inbox } from 'lucide-react';
 
 export function DashboardSkeleton() {
   return (

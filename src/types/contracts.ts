@@ -102,3 +102,168 @@ export interface BootstrapResponse {
   };
   error?: ApiErrorPayload;
 }
+
+/* ── Deterministic Risk Engine Contracts ── */
+
+export type ReadinessTier = 'GO' | 'CAUTION' | 'HOLD';
+export type RiskSeverity = 'critical' | 'high' | 'medium' | 'low';
+
+export interface RiskWeights {
+  criticalBugs: number;
+  blockedDependencies: number;
+  highPriorityOpen: number;
+  incompleteRequirements: number;
+  ownershipAndStaleness: number;
+}
+
+export interface RiskFinding {
+  id: string;
+  category:
+    | 'Critical Bugs'
+    | 'Dependencies'
+    | 'High Priority'
+    | 'Requirements'
+    | 'Ownership';
+  severity: RiskSeverity;
+  title: string;
+  detail: string;
+  evidenceKeys: string[];
+}
+
+export interface RiskFactorResult {
+  id: keyof RiskWeights;
+  name: string;
+  category:
+    | 'Critical Bugs'
+    | 'Dependencies'
+    | 'High Priority'
+    | 'Requirements'
+    | 'Ownership';
+  severity: RiskSeverity;
+  weight: number;
+  /** Normalized penalty in [0, 1] */
+  normalizedPenalty: number;
+  /** Weighted penalty points contributed (normalizedPenalty * weight) */
+  score: number;
+  maxScore: number;
+  rawCount: number;
+  summary: string;
+  formula: string;
+  evidenceKeys: string[];
+}
+
+export interface ActionRecommendation {
+  id: string;
+  title: string;
+  rationale: string;
+  severity: RiskSeverity;
+  suggestedType: 'Task' | 'Bug';
+  suggestedPriority: 'Highest' | 'High' | 'Medium' | 'Low';
+  linkedFactorId: keyof RiskWeights;
+  evidenceKeys: string[];
+}
+
+export interface RiskMetricsSummary {
+  totalIssues: number;
+  completedIssues: number;
+  inProgressIssues: number;
+  toDoIssues: number;
+  completionPct: number;
+  unresolvedCriticalBugs: number;
+  blockedIssues: number;
+  externalBlockers: number;
+  highPriorityOpen: number;
+  incompleteRequirements: number;
+  unassignedOpen: number;
+  staleOpen: number;
+}
+
+export interface RiskAssessment {
+  readinessScore: number;
+  totalRiskPenalty: number;
+  tier: ReadinessTier;
+  confidence: number;
+  weights: RiskWeights;
+  metrics: RiskMetricsSummary;
+  factors: RiskFactorResult[];
+  findings: RiskFinding[];
+  recommendations: ActionRecommendation[];
+  statusBreakdown: Array<{ status: string; count: number }>;
+  evaluatedAt: string;
+}
+
+/* ── Dependency Graph Contracts ── */
+
+export interface DependencyNode {
+  key: string;
+  summary: string;
+  projectKey: string;
+  status: string;
+  statusCategory: string;
+  priority: string;
+  isExternal: boolean;
+  blockedBy: string[];
+  blocks: string[];
+}
+
+export interface DependencyGraph {
+  nodes: DependencyNode[];
+  edges: Array<{ from: string; to: string; relation: string; isBlocker: boolean }>;
+  cycles: string[][];
+  externalBlockers: string[];
+  unresolvedBlockedKeys: string[];
+}
+
+/* ── AI Intelligence Layer Contracts ── */
+
+export interface AiBlockerItem {
+  issueKey: string;
+  summary: string;
+  reason: string;
+}
+
+export interface AiEvidenceItem {
+  issueKey: string;
+  claim: string;
+}
+
+export interface AiRecommendationItem {
+  title: string;
+  severity: RiskSeverity;
+  rationale: string;
+  evidenceKeys: string[];
+}
+
+export interface AiReleaseAnalysis {
+  provider: 'deterministic-fallback' | 'external-llm';
+  aiAvailable: boolean;
+  availabilityNote: string;
+  executiveSummary: string;
+  blockers: AiBlockerItem[];
+  evidence: AiEvidenceItem[];
+  recommendations: AiRecommendationItem[];
+  uncertainty: string[];
+  unansweredQuestions: string[];
+  generatedAt: string;
+}
+
+export interface ReleaseAnalysisPayload {
+  projectKey: string;
+  versionId: string | null;
+  jql: string;
+  issues: NormalizedIssue[];
+  totalFetched: number;
+  truncated: boolean;
+  risk: RiskAssessment;
+  dependencies: DependencyGraph;
+  analysis: AiReleaseAnalysis;
+}
+
+export interface CopilotAnswerPayload {
+  answer: string;
+  evidenceKeys: string[];
+  provider: 'deterministic-fallback' | 'external-llm';
+  aiAvailable: boolean;
+  availabilityNote: string;
+  answeredAt: string;
+}

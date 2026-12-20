@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": ".test-dist",
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "rootDir": "."
+  },
+  "include": ["src/lib/dependencyGraph.ts", "src/lib/riskEngine.ts", "src/lib/aiAnalysis.ts", "src/lib/schemas.ts", "src/types/contracts.ts", "tests/**/*.ts"]
+}

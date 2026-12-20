@@ -2,11 +2,14 @@ import { invoke, router, view } from '@forge/bridge';
 import type {
   BootstrapResponse,
   BridgeProjectContext,
+  CopilotAnswerPayload,
   NormalizedIssue,
   NormalizedVersion,
   ProjectSummary,
+  ReleaseAnalysisPayload,
   ReleaseIssuesPayload,
   ResultEnvelope,
+  RiskWeights,
 } from './types';
 
 interface RawForgeContext {
@@ -61,6 +64,23 @@ export async function getIssueDetails(
   return invoke<ResultEnvelope<NormalizedIssue>>('getIssueDetails', {
     issueKey,
   });
+}
+
+export async function analyzeRelease(params: {
+  projectKey: string;
+  versionId: string | null;
+  maxIssues?: number;
+  weights?: RiskWeights;
+}): Promise<ResultEnvelope<ReleaseAnalysisPayload>> {
+  return invoke<ResultEnvelope<ReleaseAnalysisPayload>>('analyzeRelease', params);
+}
+
+export async function askCopilot(params: {
+  projectKey: string;
+  versionId: string | null;
+  question: string;
+}): Promise<ResultEnvelope<CopilotAnswerPayload>> {
+  return invoke<ResultEnvelope<CopilotAnswerPayload>>('askCopilot', params);
 }
 
 export async function openExternalUrl(url: string): Promise<void> {

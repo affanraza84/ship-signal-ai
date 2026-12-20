@@ -2,6 +2,7 @@ node_modules/
 static/frontend/node_modules/
 static/frontend/dist/
 dist/
+.test-dist/
 .env
 .env.*
 *.log

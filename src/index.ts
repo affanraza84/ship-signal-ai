@@ -2,13 +2,17 @@ import Resolver from '@forge/resolver';
 import type {
   ApiErrorPayload,
   BootstrapResponse,
+  CopilotAnswerPayload,
   NormalizedIssue,
   NormalizedVersion,
   ProjectSummary,
+  ReleaseAnalysisPayload,
   ReleaseIssuesPayload,
   ResultEnvelope,
 } from './types/contracts';
 import {
+  AnalyzeReleaseInputSchema,
+  AskCopilotInputSchema,
   GetIssueDetailsInputSchema,
   GetProjectVersionsInputSchema,
   GetReleaseIssuesInputSchema,
@@ -22,6 +26,9 @@ import {
   fetchProjectVersions,
   fetchReleaseIssues,
 } from './lib/jiraClient';
+import { buildDependencyGraph } from './lib/dependencyGraph';
+import { evaluateReleaseRisk } from './lib/riskEngine';
+import { answerCopilotQuestion, generateReleaseAnalysis } from './lib/aiAnalysis';
 
 const APP_VERSION = '0.2.0';
 
@@ -211,6 +218,99 @@ resolver.define(
     try {
       const issue = await fetchIssueDetails(parsed.data.issueKey, ctx.siteUrl ?? null);
       return okEnvelope(issue);
+    } catch (err) {
+      return failEnvelope(toErrorPayload(err));
+    }
+  },
+);
+
+resolver.define(
+  'analyzeRelease',
+  async ({ payload, context }): Promise<ResultEnvelope<ReleaseAnalysisPayload>> => {
+    const parsed = AnalyzeReleaseInputSchema.safeParse(payload);
+    if (!parsed.success) {
+      return failEnvelope({
+        code: 'VALIDATION_ERROR',
+        message: parsed.error.issues[0]?.message ?? 'Invalid analyzeRelease input.',
+      });
+    }
+
+    const ctx = (context ?? {}) as ForgeResolverContext;
+    try {
+      const issuesPayload = await fetchReleaseIssues({
+        projectKey: parsed.data.projectKey,
+        versionId: parsed.data.versionId ?? null,
+        maxIssues: parsed.data.maxIssues ?? 100,
+        siteUrl: ctx.siteUrl ?? null,
+      });
+
+      const dependencies = buildDependencyGraph(issuesPayload.issues);
+      const risk = evaluateReleaseRisk({
+        issues: issuesPayload.issues,
+        dependencies,
+        weights: parsed.data.weights,
+        truncated: issuesPayload.truncated,
+      });
+      const analysis = await generateReleaseAnalysis({
+        projectKey: parsed.data.projectKey,
+        versionId: parsed.data.versionId ?? null,
+        issues: issuesPayload.issues,
+        risk,
+        dependencies,
+        truncated: issuesPayload.truncated,
+      });
+
+      return okEnvelope({
+        projectKey: parsed.data.projectKey,
+        versionId: parsed.data.versionId ?? null,
+        jql: issuesPayload.jql,
+        issues: issuesPayload.issues,
+        totalFetched: issuesPayload.totalFetched,
+        truncated: issuesPayload.truncated,
+        risk,
+        dependencies,
+        analysis,
+      });
+    } catch (err) {
+      return failEnvelope(toErrorPayload(err));
+    }
+  },
+);
+
+resolver.define(
+  'askCopilot',
+  async ({ payload, context }): Promise<ResultEnvelope<CopilotAnswerPayload>> => {
+    const parsed = AskCopilotInputSchema.safeParse(payload);
+    if (!parsed.success) {
+      return failEnvelope({
+        code: 'VALIDATION_ERROR',
+        message: parsed.error.issues[0]?.message ?? 'Invalid Copilot question input.',
+      });
+    }
+
+    const ctx = (context ?? {}) as ForgeResolverContext;
+    try {
+      const issuesPayload = await fetchReleaseIssues({
+        projectKey: parsed.data.projectKey,
+        versionId: parsed.data.versionId ?? null,
+        maxIssues: 100,
+        siteUrl: ctx.siteUrl ?? null,
+      });
+
+      const dependencies = buildDependencyGraph(issuesPayload.issues);
+      const risk = evaluateReleaseRisk({
+        issues: issuesPayload.issues,
+        dependencies,
+        truncated: issuesPayload.truncated,
+      });
+      const answer = answerCopilotQuestion({
+        question: parsed.data.question,
+        issues: issuesPayload.issues,
+        risk,
+        dependencies,
+      });
+
+      return okEnvelope(answer);
     } catch (err) {
       return failEnvelope(toErrorPayload(err));
     }

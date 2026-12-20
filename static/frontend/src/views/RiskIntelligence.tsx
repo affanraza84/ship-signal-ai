@@ -8,8 +8,11 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { SAMPLE_RISK_FACTORS } from '../data/sampleData';
-import { EvidenceChip, SeverityBadge } from '../components/Badges';
+import { RefreshCw } from 'lucide-react';
+import { useState } from 'react';
+import type { ReleaseAnalysisPayload, RiskWeights } from '../lib/types';
+import { EvidenceChip, ReadinessBadge, SeverityBadge } from '../components/Badges';
+import { EmptyState } from '../components/StateViews';
 
 const SEVERITY_COLORS: Record<string, string> = {
   critical: 'var(--ds-chart-danger-bold, #c9372c)',
@@ -27,9 +30,34 @@ const TOOLTIP_STYLE = {
   color: 'var(--ds-text, #172b4d)',
 };
 
-export function RiskIntelligence() {
-  const totalScore = SAMPLE_RISK_FACTORS.reduce((acc, f) => acc + f.score, 0);
-  const totalMax = SAMPLE_RISK_FACTORS.reduce((acc, f) => acc + f.maxScore, 0);
+interface RiskIntelligenceProps {
+  data: ReleaseAnalysisPayload | null;
+  onRecalculateWeights: (weights: RiskWeights) => void;
+  isAnalyzing: boolean;
+}
+
+export function RiskIntelligence({
+  data,
+  onRecalculateWeights,
+  isAnalyzing,
+}: RiskIntelligenceProps) {
+  const [draftWeights, setDraftWeights] = useState<RiskWeights | null>(null);
+
+  if (!data) {
+    return (
+      <EmptyState
+        title="No Risk Assessment Available"
+        description="Select a Jira project and version to calculate deterministic, weighted risk scores."
+      />
+    );
+  }
+
+  const { risk, analysis } = data;
+  const activeWeights = draftWeights ?? risk.weights;
+
+  const updateWeight = (key: keyof RiskWeights, value: number) => {
+    setDraftWeights({ ...activeWeights, [key]: value });
+  };
 
   return (
     <div className="space-y-5">
@@ -37,25 +65,26 @@ export function RiskIntelligence() {
       <section className="rounded-lg border border-ds-border bg-ds-surface-raised p-5 shadow-ds-raised">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold text-ds-text">
-              Deterministic Risk Contribution
-            </h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-ds-text">
+                Deterministic Risk Contribution
+              </h2>
+              <ReadinessBadge tier={risk.tier} />
+            </div>
             <p className="mt-0.5 text-xs text-ds-text-subtlest">
-              Aggregate penalty score from explainable rules (no opaque black-box scoring)
+              Normalized penalty × configurable weight · Readiness = 100 − {risk.totalRiskPenalty} ={' '}
+              <strong className="text-ds-text">{risk.readinessScore}/100</strong>
             </p>
           </div>
-          <p className="tabular-nums text-sm font-semibold text-ds-text">
-            {totalScore}
-            <span className="text-xs font-normal text-ds-text-subtlest">
-              /{totalMax} risk pts
-            </span>
-          </p>
+          <span className="tabular-nums font-mono text-xs text-ds-text-subtle">
+            Confidence: {risk.confidence}%
+          </span>
         </div>
 
         <div className="mt-4 h-64 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
-              data={SAMPLE_RISK_FACTORS}
+              data={risk.factors}
               layout="vertical"
               margin={{ top: 4, right: 20, left: 10, bottom: 0 }}
             >
@@ -66,7 +95,6 @@ export function RiskIntelligence() {
               />
               <XAxis
                 type="number"
-                domain={[0, 30]}
                 tick={{ fill: 'var(--ds-text-subtlest, #626f86)', fontSize: 11 }}
                 axisLine={{ stroke: 'var(--ds-border, rgba(9, 30, 66, 0.14))' }}
                 tickLine={false}
@@ -74,7 +102,7 @@ export function RiskIntelligence() {
               <YAxis
                 type="category"
                 dataKey="category"
-                width={96}
+                width={106}
                 tick={{ fill: 'var(--ds-text-subtle, #44546f)', fontSize: 11 }}
                 axisLine={false}
                 tickLine={false}
@@ -84,7 +112,7 @@ export function RiskIntelligence() {
                 contentStyle={TOOLTIP_STYLE}
               />
               <Bar dataKey="score" name="Risk Points" radius={[0, 3, 3, 0]}>
-                {SAMPLE_RISK_FACTORS.map((factor) => (
+                {risk.factors.map((factor) => (
                   <Cell
                     key={factor.id}
                     fill={SEVERITY_COLORS[factor.severity] ?? 'var(--ds-chart-brand, #0c66e4)'}
@@ -96,10 +124,56 @@ export function RiskIntelligence() {
         </div>
       </section>
 
+      {/* Configurable Weights Panel */}
+      <section className="rounded-lg border border-ds-border bg-ds-surface-raised p-5 shadow-ds-raised">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-ds-text">Configurable Risk Weights</h3>
+            <p className="mt-0.5 text-xs text-ds-text-subtlest">
+              Weights are automatically normalized to sum to 100 on the backend.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={isAnalyzing}
+            onClick={() => {
+              onRecalculateWeights(activeWeights);
+              setDraftWeights(null);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-[3px] bg-ds-brand-bold px-3 py-1.5 text-xs font-medium text-ds-text-inverse hover:bg-ds-brand-bold-hovered disabled:opacity-60"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isAnalyzing ? 'animate-spin' : ''}`} />
+            Recalculate
+          </button>
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          {risk.factors.map((factor) => (
+            <label key={factor.id} className="block space-y-1">
+              <span className="flex items-center justify-between text-[11px] font-medium text-ds-text-subtle">
+                <span>{factor.category}</span>
+                <span className="tabular-nums font-mono text-ds-text">
+                  {activeWeights[factor.id]}
+                </span>
+              </span>
+              <input
+                type="range"
+                min={0}
+                max={60}
+                step={5}
+                value={activeWeights[factor.id]}
+                onChange={(event) => updateWeight(factor.id, Number(event.target.value))}
+                className="w-full accent-[var(--ds-background-brand-bold,#0c66e4)]"
+              />
+            </label>
+          ))}
+        </div>
+      </section>
+
       {/* Factor Breakdown Cards */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {SAMPLE_RISK_FACTORS.map((factor) => {
-          const pct = Math.round((factor.score / factor.maxScore) * 100);
+        {risk.factors.map((factor) => {
+          const pct = Math.round(factor.normalizedPenalty * 100);
           return (
             <article
               key={factor.id}
@@ -136,14 +210,47 @@ export function RiskIntelligence() {
                   {factor.formula}
                 </code>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  {factor.evidenceKeys.map((key) => (
+                  {factor.evidenceKeys.slice(0, 6).map((key) => (
                     <EvidenceChip key={key} issueKey={key} />
                   ))}
+                  {factor.evidenceKeys.length > 6 && (
+                    <span className="text-[10px] text-ds-text-subtlest">
+                      +{factor.evidenceKeys.length - 6} more
+                    </span>
+                  )}
                 </div>
               </div>
             </article>
           );
         })}
+      </section>
+
+      {/* Uncertainty & Unanswered Questions */}
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="rounded-lg border border-ds-border bg-ds-surface-raised p-5 shadow-ds-raised">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-ds-text-subtle">
+            Analysis Uncertainty ({analysis.uncertainty.length})
+          </h3>
+          {analysis.uncertainty.length === 0 ? (
+            <p className="mt-2 text-xs text-ds-text-subtlest">No major data gaps flagged.</p>
+          ) : (
+            <ul className="mt-2 list-disc space-y-1.5 pl-4 text-xs text-ds-text">
+              {analysis.uncertainty.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="rounded-lg border border-ds-border bg-ds-surface-raised p-5 shadow-ds-raised">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-ds-text-subtle">
+            Unanswered Questions ({analysis.unansweredQuestions.length})
+          </h3>
+          <ul className="mt-2 list-disc space-y-1.5 pl-4 text-xs text-ds-text">
+            {analysis.unansweredQuestions.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </div>
       </section>
     </div>
   );

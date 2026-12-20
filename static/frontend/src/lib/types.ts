@@ -8,9 +8,6 @@ export type NavSection =
 
 export type ReadinessTier = 'GO' | 'CAUTION' | 'HOLD';
 export type RiskSeverity = 'critical' | 'high' | 'medium' | 'low';
-export type IssueStatusCategory = 'To Do' | 'In Progress' | 'In Review' | 'Blocked' | 'Done';
-export type IssuePriority = 'Highest' | 'High' | 'Medium' | 'Low';
-export type IssueType = 'Bug' | 'Story' | 'Task' | 'Epic';
 
 export type ApiErrorCode =
   | 'VALIDATION_ERROR'
@@ -124,66 +121,46 @@ export interface BridgeProjectContext {
   moduleKey: string | null;
 }
 
-/* Sample preview types (used only by non-live views until subsequent phases) */
-export interface ReleaseVersion {
-  id: string;
-  name: string;
-  releaseDate: string;
-  status: 'Unreleased' | 'Released' | 'Overdue';
-  description: string;
-  readinessScore: number;
-  tier: ReadinessTier;
-  totalIssues: number;
-  completedIssues: number;
-  openBlockers: number;
-  highPriorityBugs: number;
-  confidence: number;
+export interface RiskWeights {
+  criticalBugs: number;
+  blockedDependencies: number;
+  highPriorityOpen: number;
+  incompleteRequirements: number;
+  ownershipAndStaleness: number;
 }
 
-export interface ReleaseIssue {
-  key: string;
-  summary: string;
-  type: IssueType;
-  status: IssueStatusCategory;
-  priority: IssuePriority;
-  assignee: string | null;
-  updatedDaysAgo: number;
-  isBlocker: boolean;
-  storyPoints: number;
-  labels: string[];
-  blockedBy: string[];
-  blocks: string[];
-}
-
-export interface RiskFactor {
+export interface RiskFinding {
   id: string;
-  name: string;
-  category: 'Blockers' | 'Quality' | 'Schedule' | 'Ownership' | 'Dependencies';
+  category:
+    | 'Critical Bugs'
+    | 'Dependencies'
+    | 'High Priority'
+    | 'Requirements'
+    | 'Ownership';
   severity: RiskSeverity;
-  weight: number;
-  score: number;
-  maxScore: number;
-  summary: string;
-  formula: string;
+  title: string;
+  detail: string;
   evidenceKeys: string[];
 }
 
-export interface RiskTrendPoint {
-  date: string;
-  riskScore: number;
-  openBlockers: number;
-  completionPct: number;
-}
-
-export interface DependencyNode {
-  key: string;
+export interface RiskFactorResult {
+  id: keyof RiskWeights;
+  name: string;
+  category:
+    | 'Critical Bugs'
+    | 'Dependencies'
+    | 'High Priority'
+    | 'Requirements'
+    | 'Ownership';
+  severity: RiskSeverity;
+  weight: number;
+  normalizedPenalty: number;
+  score: number;
+  maxScore: number;
+  rawCount: number;
   summary: string;
-  team: string;
-  status: IssueStatusCategory;
-  priority: IssuePriority;
-  isExternal: boolean;
-  blockedBy: string[];
-  blocks: string[];
+  formula: string;
+  evidenceKeys: string[];
 }
 
 export interface ActionRecommendation {
@@ -192,18 +169,95 @@ export interface ActionRecommendation {
   rationale: string;
   severity: RiskSeverity;
   suggestedType: 'Task' | 'Bug';
-  suggestedPriority: IssuePriority;
-  suggestedAssignee: string;
-  linkedRiskFactor: string;
+  suggestedPriority: 'Highest' | 'High' | 'Medium' | 'Low';
+  linkedFactorId: keyof RiskWeights;
   evidenceKeys: string[];
-  effort: 'S' | 'M' | 'L';
-  status: 'pending' | 'queued-preview' | 'dismissed';
 }
 
-export interface CopilotMessage {
-  id: string;
-  role: 'assistant' | 'user';
-  content: string;
+export interface RiskMetricsSummary {
+  totalIssues: number;
+  completedIssues: number;
+  inProgressIssues: number;
+  toDoIssues: number;
+  completionPct: number;
+  unresolvedCriticalBugs: number;
+  blockedIssues: number;
+  externalBlockers: number;
+  highPriorityOpen: number;
+  incompleteRequirements: number;
+  unassignedOpen: number;
+  staleOpen: number;
+}
+
+export interface RiskAssessment {
+  readinessScore: number;
+  totalRiskPenalty: number;
+  tier: ReadinessTier;
+  confidence: number;
+  weights: RiskWeights;
+  metrics: RiskMetricsSummary;
+  factors: RiskFactorResult[];
+  findings: RiskFinding[];
+  recommendations: ActionRecommendation[];
+  statusBreakdown: Array<{ status: string; count: number }>;
+  evaluatedAt: string;
+}
+
+export interface DependencyNode {
+  key: string;
+  summary: string;
+  projectKey: string;
+  status: string;
+  statusCategory: string;
+  priority: string;
+  isExternal: boolean;
+  blockedBy: string[];
+  blocks: string[];
+}
+
+export interface DependencyGraph {
+  nodes: DependencyNode[];
+  edges: Array<{ from: string; to: string; relation: string; isBlocker: boolean }>;
+  cycles: string[][];
+  externalBlockers: string[];
+  unresolvedBlockedKeys: string[];
+}
+
+export interface AiReleaseAnalysis {
+  provider: 'deterministic-fallback' | 'external-llm';
+  aiAvailable: boolean;
+  availabilityNote: string;
+  executiveSummary: string;
+  blockers: Array<{ issueKey: string; summary: string; reason: string }>;
+  evidence: Array<{ issueKey: string; claim: string }>;
+  recommendations: Array<{
+    title: string;
+    severity: RiskSeverity;
+    rationale: string;
+    evidenceKeys: string[];
+  }>;
+  uncertainty: string[];
+  unansweredQuestions: string[];
+  generatedAt: string;
+}
+
+export interface ReleaseAnalysisPayload {
+  projectKey: string;
+  versionId: string | null;
+  jql: string;
+  issues: NormalizedIssue[];
+  totalFetched: number;
+  truncated: boolean;
+  risk: RiskAssessment;
+  dependencies: DependencyGraph;
+  analysis: AiReleaseAnalysis;
+}
+
+export interface CopilotAnswerPayload {
+  answer: string;
   evidenceKeys: string[];
-  timestamp: string;
+  provider: 'deterministic-fallback' | 'external-llm';
+  aiAvailable: boolean;
+  availabilityNote: string;
+  answeredAt: string;
 }

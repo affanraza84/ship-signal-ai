@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  analyzeRelease,
   fetchBootstrapStatus,
   getProjectVersions,
   getReleaseIssues,
@@ -11,16 +12,13 @@ import type {
   NavSection,
   NormalizedVersion,
   ProjectSummary,
+  ReleaseAnalysisPayload,
   ReleaseIssuesPayload,
+  RiskWeights,
 } from './lib/types';
-import { SAMPLE_ACTIONS } from './data/sampleData';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
-import {
-  DashboardSkeleton,
-  ErrorBanner,
-  SampleDataBanner,
-} from './components/StateViews';
+import { DashboardSkeleton, ErrorBanner } from './components/StateViews';
 import { CommandCenter } from './views/CommandCenter';
 import { ReleaseIntelligence } from './views/ReleaseIntelligence';
 import { RiskIntelligence } from './views/RiskIntelligence';
@@ -28,10 +26,8 @@ import { AiCopilot } from './views/AiCopilot';
 import { DependencyExplorer } from './views/DependencyExplorer';
 import { ActionCenter } from './views/ActionCenter';
 
-const LIVE_SECTIONS = new Set<NavSection>(['release-intelligence']);
-
 export function App() {
-  const [activeSection, setActiveSection] = useState<NavSection>('release-intelligence');
+  const [activeSection, setActiveSection] = useState<NavSection>('command-center');
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const [bootstrapping, setBootstrapping] = useState(true);
@@ -53,6 +49,48 @@ export function App() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [issuesError, setIssuesError] = useState<ApiErrorPayload | null>(null);
   const [issuesFetchedAt, setIssuesFetchedAt] = useState<string | null>(null);
+
+  const [analysisPayload, setAnalysisPayload] = useState<ReleaseAnalysisPayload | null>(null);
+  const [loadingAnalysis, setLoadingAnalysis] = useState(false);
+  const [analysisError, setAnalysisError] = useState<ApiErrorPayload | null>(null);
+
+  const runAnalysis = useCallback(
+    async (projectKey: string, versionId: string | null, weights?: RiskWeights) => {
+      setLoadingAnalysis(true);
+      setAnalysisError(null);
+      try {
+        const res = await analyzeRelease({
+          projectKey,
+          versionId,
+          maxIssues: 100,
+          weights,
+        });
+        if (res.ok && res.data) {
+          setAnalysisPayload(res.data);
+        } else {
+          setAnalysisPayload(null);
+          setAnalysisError(
+            res.error ?? {
+              code: 'UPSTREAM_ERROR',
+              message: 'Failed to analyze release risk.',
+            },
+          );
+        }
+      } catch (err) {
+        setAnalysisPayload(null);
+        setAnalysisError({
+          code: 'UPSTREAM_ERROR',
+          message:
+            err instanceof Error
+              ? err.message
+              : 'Unable to invoke analyzeRelease resolver.',
+        });
+      } finally {
+        setLoadingAnalysis(false);
+      }
+    },
+    [],
+  );
 
   const loadIssues = useCallback(
     async (projectKey: string, versionId: string | null, appendToken?: string) => {
@@ -200,11 +238,13 @@ export function App() {
     if (!selectedProjectKey) {
       setVersions([]);
       setIssuesPayload(null);
+      setAnalysisPayload(null);
       return;
     }
     void loadVersions(selectedProjectKey);
     void loadIssues(selectedProjectKey, selectedVersionId);
-  }, [selectedProjectKey, selectedVersionId, loadVersions, loadIssues]);
+    void runAnalysis(selectedProjectKey, selectedVersionId);
+  }, [selectedProjectKey, selectedVersionId, loadVersions, loadIssues, runAnalysis]);
 
   const handleSelectProject = (key: string) => {
     if (key === selectedProjectKey) return;
@@ -217,6 +257,7 @@ export function App() {
     if (selectedProjectKey) {
       void loadVersions(selectedProjectKey);
       void loadIssues(selectedProjectKey, selectedVersionId);
+      void runAnalysis(selectedProjectKey, selectedVersionId);
     }
   };
 
@@ -229,13 +270,26 @@ export function App() {
     );
   };
 
+  const handleRecalculateWeights = (weights: RiskWeights) => {
+    if (!selectedProjectKey) return;
+    void runAnalysis(selectedProjectKey, selectedVersionId, weights);
+  };
+
   const forgeConnected = Boolean(bootstrap?.ok && !bridgeError);
-  const showSampleBanner = !LIVE_SECTIONS.has(activeSection);
+  const actionCount = analysisPayload?.risk.recommendations.length ?? 0;
 
   const renderSection = () => {
+    if (
+      loadingAnalysis &&
+      activeSection !== 'release-intelligence' &&
+      !analysisPayload
+    ) {
+      return <DashboardSkeleton />;
+    }
+
     switch (activeSection) {
       case 'command-center':
-        return <CommandCenter onNavigate={setActiveSection} />;
+        return <CommandCenter data={analysisPayload} onNavigate={setActiveSection} />;
       case 'release-intelligence':
         return (
           <ReleaseIntelligence
@@ -254,13 +308,25 @@ export function App() {
           />
         );
       case 'risk-intelligence':
-        return <RiskIntelligence />;
+        return (
+          <RiskIntelligence
+            data={analysisPayload}
+            onRecalculateWeights={handleRecalculateWeights}
+            isAnalyzing={loadingAnalysis}
+          />
+        );
       case 'ai-copilot':
-        return <AiCopilot />;
+        return (
+          <AiCopilot
+            data={analysisPayload}
+            projectKey={selectedProjectKey}
+            versionId={selectedVersionId}
+          />
+        );
       case 'dependency-explorer':
-        return <DependencyExplorer />;
+        return <DependencyExplorer data={analysisPayload} />;
       case 'action-center':
-        return <ActionCenter />;
+        return <ActionCenter data={analysisPayload} />;
     }
   };
 
@@ -272,7 +338,7 @@ export function App() {
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
         forgeConnected={forgeConnected}
-        actionCount={SAMPLE_ACTIONS.length}
+        actionCount={actionCount}
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -286,13 +352,11 @@ export function App() {
           selectedVersionId={selectedVersionId}
           onSelectVersion={setSelectedVersionId}
           loadingVersions={loadingVersions}
-          isRefreshing={isRefreshing}
+          isRefreshing={isRefreshing || loadingAnalysis}
           onRefresh={handleRefresh}
         />
 
         <main className="mx-auto w-full max-w-7xl flex-1 space-y-5 px-4 py-5 sm:px-6 sm:py-6">
-          {showSampleBanner && <SampleDataBanner />}
-
           {bridgeError && (
             <ErrorBanner
               title="Forge Runtime Bridge Unavailable"
@@ -305,6 +369,13 @@ export function App() {
             <ErrorBanner
               title={`Failed to Load Jira Projects (${projectsError.code})`}
               message={projectsError.message}
+            />
+          )}
+
+          {analysisError && (
+            <ErrorBanner
+              title={`Risk Analysis Error (${analysisError.code})`}
+              message={analysisError.message}
             />
           )}
 

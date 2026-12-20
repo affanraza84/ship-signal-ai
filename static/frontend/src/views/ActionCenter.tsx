@@ -1,53 +1,57 @@
 import { useState } from 'react';
 import { Check, Info, RotateCcw, X } from 'lucide-react';
-import { SAMPLE_ACTIONS } from '../data/sampleData';
-import type { ActionRecommendation } from '../lib/types';
-import { EvidenceChip, PriorityLabel, SeverityBadge } from '../components/Badges';
+import type { ReleaseAnalysisPayload } from '../lib/types';
+import { EvidenceChip, PriorityText, SeverityBadge } from '../components/Badges';
 import { EmptyState } from '../components/StateViews';
 
-export function ActionCenter() {
-  const [actions, setActions] = useState<ActionRecommendation[]>(SAMPLE_ACTIONS);
+type LocalActionState = 'pending' | 'queued-preview' | 'dismissed';
 
-  const updateStatus = (id: string, status: ActionRecommendation['status']) => {
-    setActions((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, status } : item)),
+interface ActionCenterProps {
+  data: ReleaseAnalysisPayload | null;
+}
+
+export function ActionCenter({ data }: ActionCenterProps) {
+  const [statuses, setStatuses] = useState<Record<string, LocalActionState>>({});
+
+  if (!data) {
+    return (
+      <EmptyState
+        title="No Recommendations Available"
+        description="Select a Jira project and version to generate evidence-backed release recommendations."
+      />
     );
-  };
+  }
 
-  const pendingCount = actions.filter((a) => a.status === 'pending').length;
-  const queuedCount = actions.filter((a) => a.status === 'queued-preview').length;
+  const recommendations = data.risk.recommendations;
+
+  const updateStatus = (id: string, status: LocalActionState) => {
+    setStatuses((prev) => ({ ...prev, [id]: status }));
+  };
 
   return (
     <div className="space-y-4">
       <div className="flex items-start gap-2.5 rounded-md border border-ds-info-border bg-ds-info-bg p-3.5 text-xs text-ds-info-text">
         <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <p className="leading-relaxed">
-          <strong>Preview mode only:</strong> Queuing an action below updates local UI state
-          only. It does <strong>not</strong> create a real Jira issue yet. Live Jira task creation
-          via <code className="font-mono">POST /rest/api/3/issue</code> and{' '}
-          <code className="font-mono">write:jira-work</code> scope will be added in the Jira write
-          phase.
+          <strong>Live recommendations, local review:</strong> These items are generated directly
+          from your live Jira risk findings. Queuing updates local UI state only — direct Jira
+          issue creation (<code className="font-mono">POST /rest/api/3/issue</code> with{' '}
+          <code className="font-mono">write:jira-work</code>) will be wired in the Action Center
+          write phase.
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ds-text-subtle">
-        <span>
-          <strong className="tabular-nums text-ds-text">{pendingCount}</strong> awaiting review ·{' '}
-          <strong className="tabular-nums text-ds-success-text">{queuedCount}</strong> queued
-          locally
-        </span>
-      </div>
-
-      {actions.length === 0 ? (
+      {recommendations.length === 0 ? (
         <EmptyState
-          title="No recommendations available"
-          description="Once live Jira integration is enabled, recommendations will be generated directly from detected release risk factors."
+          title="No Actionable Risks Detected"
+          description="The deterministic risk engine did not identify critical bugs, blocked dependencies, unassigned open items, or incomplete requirements requiring follow-up."
         />
       ) : (
         <div className="space-y-3">
-          {actions.map((action) => {
-            const isQueued = action.status === 'queued-preview';
-            const isDismissed = action.status === 'dismissed';
+          {recommendations.map((action) => {
+            const state: LocalActionState = statuses[action.id] ?? 'pending';
+            const isQueued = state === 'queued-preview';
+            const isDismissed = state === 'dismissed';
 
             return (
               <article
@@ -67,10 +71,7 @@ export function ActionCenter() {
                       <span className="rounded-[3px] border border-ds-border bg-ds-surface-sunken px-1.5 py-0.5 font-mono text-[10px] text-ds-text-subtle">
                         {action.suggestedType}
                       </span>
-                      <PriorityLabel priority={action.suggestedPriority} />
-                      <span className="text-[11px] text-ds-text-subtlest">
-                        Effort: {action.effort}
-                      </span>
+                      <PriorityText priority={action.suggestedPriority} />
                     </div>
 
                     <h3 className="mt-2.5 text-sm font-semibold text-ds-text">
@@ -80,21 +81,21 @@ export function ActionCenter() {
                       {action.rationale}
                     </p>
 
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <span className="text-[11px] text-ds-text-subtlest">
-                        Suggested owner:{' '}
-                        <span className="font-medium text-ds-text">{action.suggestedAssignee}</span>
-                      </span>
-                      <span className="text-ds-border">·</span>
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5">
                       <span className="text-[11px] text-ds-text-subtlest">Evidence:</span>
-                      {action.evidenceKeys.map((key) => (
+                      {action.evidenceKeys.slice(0, 8).map((key) => (
                         <EvidenceChip key={key} issueKey={key} />
                       ))}
+                      {action.evidenceKeys.length > 8 && (
+                        <span className="text-[10px] text-ds-text-subtlest">
+                          +{action.evidenceKeys.length - 8} more
+                        </span>
+                      )}
                     </div>
                   </div>
 
                   <div className="flex shrink-0 items-center gap-2">
-                    {action.status === 'pending' ? (
+                    {state === 'pending' ? (
                       <>
                         <button
                           type="button"
@@ -102,7 +103,7 @@ export function ActionCenter() {
                           className="inline-flex items-center gap-1.5 rounded-[3px] bg-ds-brand-bold px-3 py-1.5 text-xs font-medium text-ds-text-inverse transition-colors hover:bg-ds-brand-bold-hovered"
                         >
                           <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                          Queue (Preview)
+                          Approve (Local)
                         </button>
                         <button
                           type="button"
@@ -123,7 +124,7 @@ export function ActionCenter() {
                               : 'border-ds-border bg-ds-neutral text-ds-text-subtle'
                           }`}
                         >
-                          {isQueued ? 'Queued locally' : 'Dismissed'}
+                          {isQueued ? 'Approved locally' : 'Dismissed'}
                         </span>
                         <button
                           type="button"

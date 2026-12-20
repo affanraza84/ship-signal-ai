@@ -134,8 +134,7 @@ export function Sidebar({
             </span>
           </div>
           <p className="mt-1 text-[11px] leading-snug text-ds-text-subtlest">
-            Releases: <span className="font-medium text-ds-success-text">Live Jira</span> · Other:{' '}
-            <span className="font-medium text-ds-warning-text">Preview</span>
+            Data mode: <span className="font-medium text-ds-success-text">Live Jira Cloud</span>
           </p>
         </div>
       </div>

@@ -16,7 +16,7 @@ const SECTION_META: Record<NavSection, { title: string; subtitle: string }> = {
   },
   'ai-copilot': {
     title: 'AI Copilot',
-    subtitle: 'Evidence-grounded release analysis (preview mode on sample snapshot)',
+    subtitle: 'Schema-validated analysis strictly grounded in live Jira data',
   },
   'dependency-explorer': {
     title: 'Dependency Explorer',

@@ -1,94 +1,124 @@
 import { useState } from 'react';
-import { Send, Sparkles } from 'lucide-react';
-import {
-  COPILOT_SUGGESTED_PROMPTS,
-  SAMPLE_COPILOT_MESSAGES,
-  SAMPLE_ISSUES,
-} from '../data/sampleData';
-import type { CopilotMessage } from '../lib/types';
+import { Loader2, Send, Sparkles } from 'lucide-react';
+import { askCopilot } from '../lib/bridge';
+import type { ReleaseAnalysisPayload } from '../lib/types';
 import { EvidenceChip } from '../components/Badges';
+import { EmptyState } from '../components/StateViews';
 
-function buildPreviewResponse(question: string): { content: string; evidenceKeys: string[] } {
-  const q = question.toLowerCase();
+const SUGGESTED_PROMPTS = [
+  'Summarize release readiness and top risks.',
+  'Which open issues are unassigned?',
+  'Explain the blocked dependencies and cycles.',
+  'Are there any unresolved critical bugs?',
+  'What should we do before shipping?',
+];
 
-  if (q.includes('unassigned')) {
-    const unassigned = SAMPLE_ISSUES.filter((issue) => !issue.assignee && issue.status !== 'Done');
-    return {
-      content: `In the sample snapshot, ${unassigned.length} open issues are unassigned: ${unassigned
-        .map((i) => `${i.key} (${i.priority})`)
-        .join(', ')}. Assigning owners before freeze reduces triage risk.`,
-      evidenceKeys: unassigned.map((i) => i.key),
-    };
-  }
-
-  if (q.includes('blocker') || q.includes('chain') || q.includes('dependency')) {
-    return {
-      content:
-        'The primary dependency chain runs from external item DEMO-204 (Payments Platform) → DEMO-101 (Blocked webhook retry bug) → DEMO-109 (Blocked QA replay test). A second chain links DEMO-104 (DLQ backoff ceiling) → DEMO-112 (CloudWatch threshold verification).',
-      evidenceKeys: ['DEMO-204', 'DEMO-101', 'DEMO-109', 'DEMO-104', 'DEMO-112'],
-    };
-  }
-
-  if (q.includes('freeze') || q.includes('next') || q.includes('do')) {
-    return {
-      content:
-        'Before release freeze on this sample release: (1) escalate DEMO-204 to unblock DEMO-101 and DEMO-109, (2) complete DEMO-104 to clear the DLQ backoff risk, and (3) assign owners to DEMO-108 and DEMO-112.',
-      evidenceKeys: ['DEMO-204', 'DEMO-101', 'DEMO-104', 'DEMO-108', 'DEMO-112'],
-    };
-  }
-
-  return {
-    content:
-      'v2.14.0 — Checkout Resilience is rated CAUTION (62/100) in this sample snapshot due to 2 open blockers (DEMO-101, DEMO-104), 3 open high-priority defects, 1 unresolved external dependency (DEMO-204), and 2 unassigned open items (DEMO-108, DEMO-112). Live AI Copilot analysis will connect to your real Jira issues in a later phase.',
-    evidenceKeys: ['DEMO-101', 'DEMO-104', 'DEMO-204', 'DEMO-108', 'DEMO-112'],
-  };
+interface ChatEntry {
+  id: string;
+  role: 'assistant' | 'user';
+  content: string;
+  evidenceKeys: string[];
 }
 
-export function AiCopilot() {
-  const [messages, setMessages] = useState<CopilotMessage[]>(SAMPLE_COPILOT_MESSAGES);
+interface AiCopilotProps {
+  data: ReleaseAnalysisPayload | null;
+  projectKey: string | null;
+  versionId: string | null;
+}
+
+export function AiCopilot({ data, projectKey, versionId }: AiCopilotProps) {
+  const [messages, setMessages] = useState<ChatEntry[]>([]);
   const [input, setInput] = useState('');
+  const [asking, setAsking] = useState(false);
 
-  const handleAsk = (text: string) => {
+  if (!data || !projectKey) {
+    return (
+      <EmptyState
+        title="No Release Context Loaded"
+        description="Select a Jira project and version to ask evidence-grounded questions against live Jira data."
+      />
+    );
+  }
+
+  const initialMessage: ChatEntry = {
+    id: 'initial-brief',
+    role: 'assistant',
+    content: data.analysis.executiveSummary,
+    evidenceKeys: Array.from(
+      new Set(data.analysis.evidence.map((e) => e.issueKey)),
+    ).slice(0, 8),
+  };
+
+  const allMessages = [initialMessage, ...messages];
+
+  const handleAsk = async (text: string) => {
     const trimmed = text.trim();
-    if (!trimmed) return;
+    if (!trimmed || asking) return;
 
-    const userMsg: CopilotMessage = {
-      id: `user-${Date.now()}`,
+    const userMsg: ChatEntry = {
+      id: `u-${Date.now()}`,
       role: 'user',
       content: trimmed,
       evidenceKeys: [],
-      timestamp: 'Just now',
     };
-
-    const reply = buildPreviewResponse(trimmed);
-    const assistantMsg: CopilotMessage = {
-      id: `assistant-${Date.now() + 1}`,
-      role: 'assistant',
-      content: reply.content,
-      evidenceKeys: reply.evidenceKeys,
-      timestamp: 'Preview',
-    };
-
-    setMessages((prev) => [...prev, userMsg, assistantMsg]);
+    setMessages((prev) => [...prev, userMsg]);
     setInput('');
+    setAsking(true);
+
+    try {
+      const res = await askCopilot({ projectKey, versionId, question: trimmed });
+      if (res.ok && res.data) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `a-${Date.now()}`,
+            role: 'assistant',
+            content: res.data!.answer,
+            evidenceKeys: res.data!.evidenceKeys,
+          },
+        ]);
+      } else {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `err-${Date.now()}`,
+            role: 'assistant',
+            content: res.error?.message ?? 'Unable to answer question right now.',
+            evidenceKeys: [],
+          },
+        ]);
+      }
+    } catch (err) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `err-${Date.now()}`,
+          role: 'assistant',
+          content: err instanceof Error ? err.message : 'Unable to reach askCopilot resolver.',
+          evidenceKeys: [],
+        },
+      ]);
+    } finally {
+      setAsking(false);
+    }
   };
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
       {/* Chat Panel */}
       <section className="flex flex-col rounded-lg border border-ds-border bg-ds-surface-raised shadow-ds-raised lg:col-span-2">
-        <div className="flex items-center justify-between border-b border-ds-border px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ds-border px-5 py-3.5">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-ds-text-brand" aria-hidden="true" />
             <h2 className="text-sm font-semibold text-ds-text">Grounded Release Analyst</h2>
           </div>
-          <span className="rounded-[3px] border border-ds-warning-border bg-ds-warning-bg px-2 py-0.5 text-[10px] font-semibold uppercase text-ds-warning-text">
-            Local Sample Preview
+          <span className="rounded-[3px] border border-ds-info-border bg-ds-info-bg px-2 py-0.5 text-[10px] font-semibold uppercase text-ds-info-text">
+            {data.analysis.aiAvailable ? 'External AI Active' : 'Deterministic Fallback'}
           </span>
         </div>
 
         <div className="max-h-[420px] flex-1 space-y-3.5 overflow-y-auto p-5">
-          {messages.map((msg) => (
+          {allMessages.map((msg) => (
             <div
               key={msg.id}
               className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
@@ -119,7 +149,7 @@ export function AiCopilot() {
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            handleAsk(input);
+            void handleAsk(input);
           }}
           className="flex items-center gap-2 border-t border-ds-border p-4"
         >
@@ -127,16 +157,20 @@ export function AiCopilot() {
             type="text"
             value={input}
             onChange={(event) => setInput(event.target.value)}
-            placeholder="Ask about blockers, unassigned work, or readiness..."
+            placeholder="Ask about blockers, unassigned issues, or readiness..."
             aria-label="Ask AI Copilot"
             className="flex-1 rounded-[3px] border border-ds-border bg-ds-surface-input px-3 py-2 text-xs text-ds-text placeholder:text-ds-text-subtlest focus:border-ds-border-focused focus:outline-none"
           />
           <button
             type="submit"
-            disabled={!input.trim()}
+            disabled={!input.trim() || asking}
             className="inline-flex items-center gap-1.5 rounded-[3px] bg-ds-brand-bold px-3.5 py-2 text-xs font-medium text-ds-text-inverse transition-colors hover:bg-ds-brand-bold-hovered disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <Send className="h-3.5 w-3.5" aria-hidden="true" />
+            {asking ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <Send className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
             Ask
           </button>
         </form>
@@ -149,12 +183,13 @@ export function AiCopilot() {
             Suggested Questions
           </h3>
           <div className="mt-3 space-y-2">
-            {COPILOT_SUGGESTED_PROMPTS.map((prompt) => (
+            {SUGGESTED_PROMPTS.map((prompt) => (
               <button
                 key={prompt}
                 type="button"
-                onClick={() => handleAsk(prompt)}
-                className="w-full rounded-md border border-ds-border bg-ds-surface-sunken px-3 py-2 text-left text-xs text-ds-text transition-colors hover:border-ds-border-selected hover:bg-ds-selected/50"
+                disabled={asking}
+                onClick={() => void handleAsk(prompt)}
+                className="w-full rounded-md border border-ds-border bg-ds-surface-sunken px-3 py-2 text-left text-xs text-ds-text transition-colors hover:border-ds-border-selected hover:bg-ds-selected/50 disabled:opacity-60"
               >
                 {prompt}
               </button>
@@ -164,12 +199,10 @@ export function AiCopilot() {
 
         <div className="rounded-lg border border-ds-border bg-ds-surface-raised p-5 shadow-ds-raised">
           <h3 className="text-[11px] font-semibold uppercase tracking-wider text-ds-text-subtle">
-            Grounding Policy
+            Grounding & AI Availability
           </h3>
           <p className="mt-2 text-xs leading-relaxed text-ds-text-subtle">
-            This preview responds deterministically using only the temporary{' '}
-            <code className="font-mono text-ds-text">DEMO-*</code> sample snapshot. No external
-            LLM calls are made and no credentials are stored in the frontend.
+            {data.analysis.availabilityNote}
           </p>
         </div>
       </aside>

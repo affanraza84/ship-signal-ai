@@ -10,6 +10,7 @@
     "lint:backend": "eslint src",
     "lint:frontend": "npm --prefix static/frontend run lint",
     "lint": "npm run lint:backend && npm run lint:frontend",
+    "test": "tsc -p tsconfig.test.json && node --test .test-dist/tests/*.test.js",
     "typecheck": "tsc --noEmit && npm --prefix static/frontend run typecheck",
     "forge:lint": "forge lint",
     "forge:deploy": "npm run build && forge deploy"
