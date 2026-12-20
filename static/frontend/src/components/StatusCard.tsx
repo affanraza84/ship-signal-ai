@@ -9,17 +9,17 @@ interface StatusCardProps {
 }
 
 const TONE_CLASSES: Record<NonNullable<StatusCardProps['tone']>, string> = {
-  default: 'border-navy-700/80 bg-navy-900/90',
-  success: 'border-signal-teal/30 bg-navy-900/90',
-  warning: 'border-signal-amber/30 bg-navy-900/90',
-  danger: 'border-signal-rose/30 bg-navy-900/90',
+  default: 'border-ds-border bg-ds-surface-raised',
+  success: 'border-ds-success-border bg-ds-surface-raised',
+  warning: 'border-ds-warning-border bg-ds-surface-raised',
+  danger: 'border-ds-danger-border bg-ds-surface-raised',
 };
 
 const LABEL_TONE: Record<NonNullable<StatusCardProps['tone']>, string> = {
-  default: 'text-slate-400',
-  success: 'text-signal-teal',
-  warning: 'text-signal-amber',
-  danger: 'text-signal-rose',
+  default: 'text-ds-text-subtle',
+  success: 'text-ds-success-text',
+  warning: 'text-ds-warning-text',
+  danger: 'text-ds-danger-text',
 };
 
 export function StatusCard({
@@ -30,15 +30,15 @@ export function StatusCard({
   tone = 'default',
 }: StatusCardProps) {
   return (
-    <div className={`rounded-xl border p-4 transition-colors ${TONE_CLASSES[tone]}`}>
+    <div className={`rounded-lg border p-4 shadow-ds-raised ${TONE_CLASSES[tone]}`}>
       <div className="flex items-center justify-between gap-3">
-        <span className={`text-xs font-medium tracking-wide uppercase ${LABEL_TONE[tone]}`}>
+        <span className={`text-[11px] font-semibold tracking-wider uppercase ${LABEL_TONE[tone]}`}>
           {label}
         </span>
-        <span className="text-slate-400">{icon}</span>
+        <span className="text-ds-text-subtlest">{icon}</span>
       </div>
-      <p className="mt-2.5 truncate text-lg font-semibold text-slate-100">{value}</p>
-      <p className="mt-1 text-xs leading-relaxed text-slate-400">{detail}</p>
+      <p className="mt-2 truncate text-lg font-semibold text-ds-text">{value}</p>
+      <p className="mt-1 text-xs leading-relaxed text-ds-text-subtlest">{detail}</p>
     </div>
   );
 }

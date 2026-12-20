@@ -18,23 +18,23 @@ export function ActionCenter() {
   const queuedCount = actions.filter((a) => a.status === 'queued-preview').length;
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-start gap-2.5 rounded-xl border border-navy-700 bg-navy-900/90 p-4 text-xs text-slate-300">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-signal-blue" aria-hidden="true" />
+    <div className="space-y-4">
+      <div className="flex items-start gap-2.5 rounded-md border border-ds-info-border bg-ds-info-bg p-3.5 text-xs text-ds-info-text">
+        <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <p className="leading-relaxed">
-          <strong className="text-white">Preview mode only:</strong> Queuing an action below
-          updates local UI state only. It does <strong className="text-white">not</strong> create
-          a real Jira issue yet. Live Jira task creation via{' '}
-          <code className="font-mono text-slate-200">POST /rest/api/3/issue</code> and{' '}
-          <code className="font-mono text-slate-200">write:jira-work</code> scope will be added in
-          the Jira integration phase.
+          <strong>Preview mode only:</strong> Queuing an action below updates local UI state
+          only. It does <strong>not</strong> create a real Jira issue yet. Live Jira task creation
+          via <code className="font-mono">POST /rest/api/3/issue</code> and{' '}
+          <code className="font-mono">write:jira-work</code> scope will be added in the Jira write
+          phase.
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ds-text-subtle">
         <span>
-          <strong className="tabular-nums text-white">{pendingCount}</strong> awaiting review ·{' '}
-          <strong className="tabular-nums text-signal-teal">{queuedCount}</strong> queued locally
+          <strong className="tabular-nums text-ds-text">{pendingCount}</strong> awaiting review ·{' '}
+          <strong className="tabular-nums text-ds-success-text">{queuedCount}</strong> queued
+          locally
         </span>
       </div>
 
@@ -44,7 +44,7 @@ export function ActionCenter() {
           description="Once live Jira integration is enabled, recommendations will be generated directly from detected release risk factors."
         />
       ) : (
-        <div className="space-y-3.5">
+        <div className="space-y-3">
           {actions.map((action) => {
             const isQueued = action.status === 'queued-preview';
             const isDismissed = action.status === 'dismissed';
@@ -52,40 +52,41 @@ export function ActionCenter() {
             return (
               <article
                 key={action.id}
-                className={`rounded-xl border p-5 transition-colors ${
+                className={`rounded-lg border p-5 shadow-ds-raised transition-colors ${
                   isQueued
-                    ? 'border-signal-teal/35 bg-navy-900/90'
+                    ? 'border-ds-success-border bg-ds-surface-raised'
                     : isDismissed
-                      ? 'border-navy-800 bg-navy-900/40 opacity-65'
-                      : 'border-navy-800 bg-navy-900/80'
+                      ? 'border-ds-border bg-ds-surface-sunken opacity-70'
+                      : 'border-ds-border bg-ds-surface-raised'
                 }`}
               >
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <SeverityBadge severity={action.severity} />
-                      <span className="rounded border border-navy-700 bg-navy-950 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+                      <span className="rounded-[3px] border border-ds-border bg-ds-surface-sunken px-1.5 py-0.5 font-mono text-[10px] text-ds-text-subtle">
                         {action.suggestedType}
                       </span>
                       <PriorityLabel priority={action.suggestedPriority} />
-                      <span className="text-[11px] text-slate-500">
+                      <span className="text-[11px] text-ds-text-subtlest">
                         Effort: {action.effort}
                       </span>
                     </div>
 
-                    <h3 className="mt-2.5 text-sm font-semibold text-white">
+                    <h3 className="mt-2.5 text-sm font-semibold text-ds-text">
                       {action.title}
                     </h3>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                    <p className="mt-1 text-xs leading-relaxed text-ds-text-subtle">
                       {action.rationale}
                     </p>
 
                     <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <span className="text-[11px] text-slate-500">
-                        Suggested owner: <span className="text-slate-300">{action.suggestedAssignee}</span>
+                      <span className="text-[11px] text-ds-text-subtlest">
+                        Suggested owner:{' '}
+                        <span className="font-medium text-ds-text">{action.suggestedAssignee}</span>
                       </span>
-                      <span className="text-navy-700">·</span>
-                      <span className="text-[11px] text-slate-500">Evidence:</span>
+                      <span className="text-ds-border">·</span>
+                      <span className="text-[11px] text-ds-text-subtlest">Evidence:</span>
                       {action.evidenceKeys.map((key) => (
                         <EvidenceChip key={key} issueKey={key} />
                       ))}
@@ -98,7 +99,7 @@ export function ActionCenter() {
                         <button
                           type="button"
                           onClick={() => updateStatus(action.id, 'queued-preview')}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-signal-blue px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-blue-500"
+                          className="inline-flex items-center gap-1.5 rounded-[3px] bg-ds-brand-bold px-3 py-1.5 text-xs font-medium text-ds-text-inverse transition-colors hover:bg-ds-brand-bold-hovered"
                         >
                           <Check className="h-3.5 w-3.5" aria-hidden="true" />
                           Queue (Preview)
@@ -107,7 +108,7 @@ export function ActionCenter() {
                           type="button"
                           onClick={() => updateStatus(action.id, 'dismissed')}
                           aria-label={`Dismiss ${action.title}`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-navy-700 bg-navy-950 px-2.5 py-1.5 text-xs text-slate-400 hover:border-navy-600 hover:text-slate-200"
+                          className="inline-flex items-center gap-1 rounded-[3px] border border-ds-border bg-ds-neutral px-2.5 py-1.5 text-xs font-medium text-ds-text hover:bg-ds-neutral-hovered"
                         >
                           <X className="h-3.5 w-3.5" aria-hidden="true" />
                           Dismiss
@@ -116,10 +117,10 @@ export function ActionCenter() {
                     ) : (
                       <div className="flex items-center gap-2">
                         <span
-                          className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
+                          className={`rounded-[3px] border px-2.5 py-1 text-xs font-medium ${
                             isQueued
-                              ? 'border-signal-teal/35 bg-signal-teal/10 text-signal-teal'
-                              : 'border-navy-700 bg-navy-950 text-slate-400'
+                              ? 'border-ds-success-border bg-ds-success-bg text-ds-success-text'
+                              : 'border-ds-border bg-ds-neutral text-ds-text-subtle'
                           }`}
                         >
                           {isQueued ? 'Queued locally' : 'Dismissed'}
@@ -128,7 +129,7 @@ export function ActionCenter() {
                           type="button"
                           onClick={() => updateStatus(action.id, 'pending')}
                           aria-label="Reset recommendation status"
-                          className="rounded-lg border border-navy-700 bg-navy-950 p-1.5 text-slate-400 hover:text-slate-200"
+                          className="rounded-[3px] border border-ds-border bg-ds-neutral p-1.5 text-ds-text-subtle hover:bg-ds-neutral-hovered hover:text-ds-text"
                         >
                           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>

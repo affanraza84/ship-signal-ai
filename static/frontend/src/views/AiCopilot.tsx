@@ -76,34 +76,34 @@ export function AiCopilot() {
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
       {/* Chat Panel */}
-      <section className="flex flex-col rounded-xl border border-navy-800 bg-navy-900/80 lg:col-span-2">
-        <div className="flex items-center justify-between border-b border-navy-800 px-5 py-3.5">
+      <section className="flex flex-col rounded-lg border border-ds-border bg-ds-surface-raised shadow-ds-raised lg:col-span-2">
+        <div className="flex items-center justify-between border-b border-ds-border px-5 py-3.5">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-signal-blue" aria-hidden="true" />
-            <h2 className="text-sm font-semibold text-white">Grounded Release Analyst</h2>
+            <Sparkles className="h-4 w-4 text-ds-text-brand" aria-hidden="true" />
+            <h2 className="text-sm font-semibold text-ds-text">Grounded Release Analyst</h2>
           </div>
-          <span className="rounded border border-signal-amber/30 bg-signal-amber/10 px-2 py-0.5 font-mono text-[10px] text-amber-200">
+          <span className="rounded-[3px] border border-ds-warning-border bg-ds-warning-bg px-2 py-0.5 text-[10px] font-semibold uppercase text-ds-warning-text">
             Local Sample Preview
           </span>
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto p-5 max-h-[420px]">
+        <div className="max-h-[420px] flex-1 space-y-3.5 overflow-y-auto p-5">
           {messages.map((msg) => (
             <div
               key={msg.id}
               className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
             >
               <div
-                className={`max-w-[85%] rounded-xl px-4 py-3 text-xs leading-relaxed ${
+                className={`max-w-[85%] rounded-lg border px-4 py-3 text-xs leading-relaxed ${
                   msg.role === 'user'
-                    ? 'border border-signal-blue/35 bg-signal-blue/15 text-slate-100'
-                    : 'border border-navy-700 bg-navy-950/90 text-slate-200'
+                    ? 'border-ds-border-selected bg-ds-selected text-ds-text'
+                    : 'border-ds-border bg-ds-surface-sunken text-ds-text'
                 }`}
               >
                 <p>{msg.content}</p>
                 {msg.evidenceKeys.length > 0 && (
-                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-navy-800 pt-2">
-                    <span className="text-[10px] uppercase tracking-wider text-slate-500">
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-ds-border pt-2">
+                    <span className="text-[10px] font-medium uppercase tracking-wider text-ds-text-subtlest">
                       Evidence:
                     </span>
                     {msg.evidenceKeys.map((key) => (
@@ -121,7 +121,7 @@ export function AiCopilot() {
             event.preventDefault();
             handleAsk(input);
           }}
-          className="flex items-center gap-2 border-t border-navy-800 p-4"
+          className="flex items-center gap-2 border-t border-ds-border p-4"
         >
           <input
             type="text"
@@ -129,12 +129,12 @@ export function AiCopilot() {
             onChange={(event) => setInput(event.target.value)}
             placeholder="Ask about blockers, unassigned work, or readiness..."
             aria-label="Ask AI Copilot"
-            className="flex-1 rounded-lg border border-navy-700 bg-navy-950 px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:border-signal-blue focus:outline-none"
+            className="flex-1 rounded-[3px] border border-ds-border bg-ds-surface-input px-3 py-2 text-xs text-ds-text placeholder:text-ds-text-subtlest focus:border-ds-border-focused focus:outline-none"
           />
           <button
             type="submit"
             disabled={!input.trim()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-signal-blue px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-[3px] bg-ds-brand-bold px-3.5 py-2 text-xs font-medium text-ds-text-inverse transition-colors hover:bg-ds-brand-bold-hovered disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Send className="h-3.5 w-3.5" aria-hidden="true" />
             Ask
@@ -144,8 +144,8 @@ export function AiCopilot() {
 
       {/* Prompt & Grounding Panel */}
       <aside className="space-y-4">
-        <div className="rounded-xl border border-navy-800 bg-navy-900/80 p-5">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+        <div className="rounded-lg border border-ds-border bg-ds-surface-raised p-5 shadow-ds-raised">
+          <h3 className="text-[11px] font-semibold uppercase tracking-wider text-ds-text-subtle">
             Suggested Questions
           </h3>
           <div className="mt-3 space-y-2">
@@ -154,7 +154,7 @@ export function AiCopilot() {
                 key={prompt}
                 type="button"
                 onClick={() => handleAsk(prompt)}
-                className="w-full rounded-lg border border-navy-700 bg-navy-950/70 px-3 py-2 text-left text-xs text-slate-300 transition-colors hover:border-signal-blue/40 hover:text-white"
+                className="w-full rounded-md border border-ds-border bg-ds-surface-sunken px-3 py-2 text-left text-xs text-ds-text transition-colors hover:border-ds-border-selected hover:bg-ds-selected/50"
               >
                 {prompt}
               </button>
@@ -162,13 +162,13 @@ export function AiCopilot() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-navy-800 bg-navy-900/60 p-5">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+        <div className="rounded-lg border border-ds-border bg-ds-surface-raised p-5 shadow-ds-raised">
+          <h3 className="text-[11px] font-semibold uppercase tracking-wider text-ds-text-subtle">
             Grounding Policy
           </h3>
-          <p className="mt-2 text-xs leading-relaxed text-slate-400">
+          <p className="mt-2 text-xs leading-relaxed text-ds-text-subtle">
             This preview responds deterministically using only the temporary{' '}
-            <code className="font-mono text-slate-300">DEMO-*</code> sample snapshot. No external
+            <code className="font-mono text-ds-text">DEMO-*</code> sample snapshot. No external
             LLM calls are made and no credentials are stored in the frontend.
           </p>
         </div>

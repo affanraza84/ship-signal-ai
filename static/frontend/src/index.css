@@ -1,19 +1,67 @@
 @import "tailwindcss";
 
 @theme {
-  --color-navy-950: #060b16;
-  --color-navy-900: #0b1324;
-  --color-navy-850: #101b33;
-  --color-navy-800: #162442;
-  --color-navy-700: #21345a;
-  --color-navy-600: #2f4675;
-  --color-signal-blue: #3b82f6;
-  --color-signal-cyan: #22d3ee;
-  --color-signal-teal: #14b8a6;
-  --color-signal-amber: #f59e0b;
-  --color-signal-rose: #f43f5e;
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* Atlassian Design System Surfaces */
+  --color-ds-surface: var(--ds-surface, #ffffff);
+  --color-ds-surface-sunken: var(--ds-surface-sunken, #f7f8f9);
+  --color-ds-surface-raised: var(--ds-surface-raised, #ffffff);
+  --color-ds-surface-overlay: var(--ds-surface-overlay, #ffffff);
+  --color-ds-surface-hovered: var(--ds-surface-hovered, #f1f2f4);
+  --color-ds-surface-input: var(--ds-background-input, #ffffff);
+  --color-ds-neutral: var(--ds-background-neutral, rgba(9, 30, 66, 0.06));
+  --color-ds-neutral-hovered: var(--ds-background-neutral-hovered, rgba(9, 30, 66, 0.14));
+  --color-ds-skeleton: var(--ds-skeleton, rgba(9, 30, 66, 0.08));
+
+  /* Atlassian Design System Text */
+  --color-ds-text: var(--ds-text, #172b4d);
+  --color-ds-text-subtle: var(--ds-text-subtle, #44546f);
+  --color-ds-text-subtlest: var(--ds-text-subtlest, #626f86);
+  --color-ds-text-inverse: var(--ds-text-inverse, #ffffff);
+  --color-ds-text-selected: var(--ds-text-selected, #0c66e4);
+  --color-ds-text-brand: var(--ds-text-brand, #0c66e4);
+
+  /* Atlassian Design System Borders */
+  --color-ds-border: var(--ds-border, rgba(9, 30, 66, 0.14));
+  --color-ds-border-bold: var(--ds-border-bold, #758195);
+  --color-ds-border-selected: var(--ds-border-selected, #0c66e4);
+  --color-ds-border-focused: var(--ds-border-focused, #388bff);
+
+  /* Brand & Selected */
+  --color-ds-selected: var(--ds-background-selected, #e9f2ff);
+  --color-ds-brand-bold: var(--ds-background-brand-bold, #0c66e4);
+  --color-ds-brand-bold-hovered: var(--ds-background-brand-bold-hovered, #0055cc);
+
+  /* Semantic Colors */
+  --color-ds-success-bg: var(--ds-background-success, #dcfff1);
+  --color-ds-success-text: var(--ds-text-success, #216e4e);
+  --color-ds-success-border: var(--ds-border-success, #4bce97);
+  --color-ds-success-bold: var(--ds-background-success-bold, #1f845a);
+
+  --color-ds-warning-bg: var(--ds-background-warning, #fff7d6);
+  --color-ds-warning-text: var(--ds-text-warning, #7f5f01);
+  --color-ds-warning-border: var(--ds-border-warning, #f5cd47);
+  --color-ds-warning-bold: var(--ds-background-warning-bold, #e2b203);
+
+  --color-ds-danger-bg: var(--ds-background-danger, #ffeceb);
+  --color-ds-danger-text: var(--ds-text-danger, #ae2e24);
+  --color-ds-danger-border: var(--ds-border-danger, #f87168);
+  --color-ds-danger-bold: var(--ds-background-danger-bold, #c9372c);
+
+  --color-ds-info-bg: var(--ds-background-information, #e9f2ff);
+  --color-ds-info-text: var(--ds-text-information, #0055cc);
+  --color-ds-info-border: var(--ds-border-information, #579dff);
+
+  --color-ds-discovery-bg: var(--ds-background-discovery, #f3f0ff);
+  --color-ds-discovery-text: var(--ds-text-discovery, #5e4db2);
+  --color-ds-discovery-border: var(--ds-border-discovery, #9f8fef);
+
+  /* Elevation */
+  --shadow-ds-raised: var(--ds-shadow-raised, 0 1px 1px rgba(9, 30, 66, 0.25), 0 0 1px rgba(9, 30, 66, 0.31));
+  --shadow-ds-overlay: var(--ds-shadow-overlay, 0 8px 12px rgba(9, 30, 66, 0.15), 0 0 1px rgba(9, 30, 66, 0.31));
+
+  /* Typography */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Noto Sans", "Ubuntu", "Droid Sans", "Helvetica Neue", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace;
 }
 
 @layer base {
@@ -21,32 +69,39 @@
   body,
   #root {
     min-height: 100%;
-    background-color: var(--color-navy-950);
-    color: #f1f5f9;
+    background-color: var(--ds-surface-sunken, #f7f8f9);
+    color: var(--ds-text, #172b4d);
     font-family: var(--font-sans);
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    font-size: 14px;
+    line-height: 1.45;
   }
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+
+  /* Native Atlassian-style focus ring */
+  :focus-visible {
+    outline: 2px solid var(--ds-border-focused, #388bff);
+    outline-offset: 2px;
+  }
 }
 
-/* Subtle dark scrollbars */
+/* Subtle theme-aware scrollbars */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--color-navy-950);
+  background: var(--ds-surface-sunken, #f7f8f9);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--color-navy-700);
+  background: var(--ds-border, rgba(9, 30, 66, 0.14));
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-navy-600);
+  background: var(--ds-border-bold, #758195);
 }

@@ -9,20 +9,12 @@ interface KpiCardProps {
   meta?: ReactNode;
 }
 
-const ACCENT_BORDER: Record<NonNullable<KpiCardProps['accent']>, string> = {
-  blue: 'border-navy-700 hover:border-signal-blue/40',
-  teal: 'border-navy-700 hover:border-signal-teal/40',
-  amber: 'border-navy-700 hover:border-signal-amber/40',
-  rose: 'border-navy-700 hover:border-signal-rose/40',
-  neutral: 'border-navy-700 hover:border-navy-600',
-};
-
 const ICON_TONE: Record<NonNullable<KpiCardProps['accent']>, string> = {
-  blue: 'bg-signal-blue/10 text-signal-blue border-signal-blue/25',
-  teal: 'bg-signal-teal/10 text-signal-teal border-signal-teal/25',
-  amber: 'bg-signal-amber/10 text-signal-amber border-signal-amber/25',
-  rose: 'bg-signal-rose/10 text-signal-rose border-signal-rose/25',
-  neutral: 'bg-navy-800 text-slate-300 border-navy-700',
+  blue: 'bg-ds-info-bg text-ds-info-text border-ds-info-border',
+  teal: 'bg-ds-success-bg text-ds-success-text border-ds-success-border',
+  amber: 'bg-ds-warning-bg text-ds-warning-text border-ds-warning-border',
+  rose: 'bg-ds-danger-bg text-ds-danger-text border-ds-danger-border',
+  neutral: 'bg-ds-neutral text-ds-text-subtle border-ds-border',
 };
 
 export function KpiCard({
@@ -34,27 +26,25 @@ export function KpiCard({
   meta,
 }: KpiCardProps) {
   return (
-    <div
-      className={`rounded-xl border bg-navy-900/90 p-4 transition-colors ${ACCENT_BORDER[accent]}`}
-    >
+    <div className="rounded-lg border border-ds-border bg-ds-surface-raised p-4 shadow-ds-raised transition-colors hover:border-ds-border-bold">
       <div className="flex items-start justify-between gap-3">
-        <span className="text-xs font-medium tracking-wide text-slate-400 uppercase">
+        <span className="text-[11px] font-semibold tracking-wider text-ds-text-subtle uppercase">
           {label}
         </span>
         <span
-          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${ICON_TONE[accent]}`}
+          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md border ${ICON_TONE[accent]}`}
           aria-hidden="true"
         >
           {icon}
         </span>
       </div>
-      <div className="mt-3 flex items-baseline justify-between gap-2">
-        <p className="tabular-nums text-2xl font-semibold tracking-tight text-white">
+      <div className="mt-2.5 flex items-baseline justify-between gap-2">
+        <p className="tabular-nums text-2xl font-semibold tracking-tight text-ds-text">
           {value}
         </p>
         {meta}
       </div>
-      <p className="mt-1.5 text-xs leading-relaxed text-slate-400">{detail}</p>
+      <p className="mt-1.5 text-xs leading-relaxed text-ds-text-subtlest">{detail}</p>
     </div>
   );
 }

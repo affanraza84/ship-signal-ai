@@ -58,28 +58,30 @@ export function Header({
   const meta = SECTION_META[activeSection];
 
   return (
-    <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-navy-800 bg-navy-950/90 px-4 py-3 backdrop-blur-md sm:px-6">
-      <div className="flex min-w-0 items-center gap-3">
+    <header className="sticky top-0 z-20 flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-ds-border bg-ds-surface px-4 py-2.5 sm:px-5">
+      <div className="flex min-w-0 items-center gap-2.5">
         <button
           type="button"
           onClick={onOpenMobile}
           aria-label="Open navigation menu"
-          className="rounded-lg border border-navy-700 bg-navy-900 p-2 text-slate-300 hover:bg-navy-800 lg:hidden"
+          className="rounded-md border border-ds-border bg-ds-surface p-1.5 text-ds-text-subtle hover:bg-ds-neutral lg:hidden"
         >
           <Menu className="h-4 w-4" />
         </button>
         <div className="min-w-0">
-          <h1 className="truncate text-base font-semibold tracking-tight text-white sm:text-lg">
+          <h1 className="truncate text-base font-semibold tracking-tight text-ds-text">
             {meta.title}
           </h1>
-          <p className="hidden truncate text-xs text-slate-400 sm:block">{meta.subtitle}</p>
+          <p className="hidden truncate text-xs text-ds-text-subtlest sm:block">
+            {meta.subtitle}
+          </p>
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
         {/* Live Project Selector */}
-        <label className="inline-flex items-center gap-1.5 rounded-lg border border-navy-700 bg-navy-900 px-2.5 py-1.5 text-xs text-slate-300">
-          <FolderGit2 className="h-3.5 w-3.5 shrink-0 text-signal-blue" aria-hidden="true" />
+        <label className="inline-flex items-center gap-1.5 rounded-[3px] border border-ds-border bg-ds-surface-input px-2.5 py-1.5 text-xs text-ds-text hover:bg-ds-surface-hovered">
+          <FolderGit2 className="h-3.5 w-3.5 shrink-0 text-ds-text-brand" aria-hidden="true" />
           <span className="sr-only">Select Jira project</span>
           <select
             value={selectedProjectKey ?? ''}
@@ -87,15 +89,15 @@ export function Header({
               if (event.target.value) onSelectProject(event.target.value);
             }}
             disabled={projects.length === 0}
-            className="max-w-44 bg-transparent text-xs font-medium text-slate-100 focus:outline-none disabled:text-slate-500"
+            className="max-w-44 bg-transparent text-xs font-medium text-ds-text focus:outline-none disabled:text-ds-text-subtlest"
           >
             {projects.length === 0 ? (
-              <option value="" className="bg-navy-900 text-slate-400">
+              <option value="" className="bg-ds-surface text-ds-text-subtle">
                 No Jira projects
               </option>
             ) : (
               projects.map((p) => (
-                <option key={p.key} value={p.key} className="bg-navy-900 text-slate-100">
+                <option key={p.key} value={p.key} className="bg-ds-surface text-ds-text">
                   {p.name} ({p.key})
                 </option>
               ))
@@ -103,9 +105,9 @@ export function Header({
           </select>
         </label>
 
-        {/* Live Version / Release Selector */}
-        <label className="inline-flex items-center gap-1.5 rounded-lg border border-navy-700 bg-navy-900 px-2.5 py-1.5 text-xs text-slate-300">
-          <Tag className="h-3.5 w-3.5 shrink-0 text-signal-teal" aria-hidden="true" />
+        {/* Live Version Selector */}
+        <label className="inline-flex items-center gap-1.5 rounded-[3px] border border-ds-border bg-ds-surface-input px-2.5 py-1.5 text-xs text-ds-text hover:bg-ds-surface-hovered">
+          <Tag className="h-3.5 w-3.5 shrink-0 text-ds-success-text" aria-hidden="true" />
           <span className="sr-only">Select Jira release version</span>
           <select
             value={selectedVersionId ?? '__all__'}
@@ -114,16 +116,16 @@ export function Header({
               onSelectVersion(value === '__all__' ? null : value);
             }}
             disabled={!selectedProjectKey || loadingVersions}
-            className="max-w-48 bg-transparent text-xs font-medium text-slate-100 focus:outline-none disabled:text-slate-500"
+            className="max-w-48 bg-transparent text-xs font-medium text-ds-text focus:outline-none disabled:text-ds-text-subtlest"
           >
-            <option value="__all__" className="bg-navy-900 text-slate-100">
+            <option value="__all__" className="bg-ds-surface text-ds-text">
               All project issues
             </option>
-            <option value="unversioned" className="bg-navy-900 text-slate-100">
+            <option value="unversioned" className="bg-ds-surface text-ds-text">
               Unversioned (no fixVersion)
             </option>
             {versions.map((v) => (
-              <option key={v.id} value={v.id} className="bg-navy-900 text-slate-100">
+              <option key={v.id} value={v.id} className="bg-ds-surface text-ds-text">
                 {v.name}
                 {v.released ? ' (Released)' : v.archived ? ' (Archived)' : ''}
               </option>
@@ -136,7 +138,7 @@ export function Header({
           onClick={onRefresh}
           disabled={isRefreshing}
           aria-label="Refresh live Jira data"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-navy-700 bg-navy-900 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-signal-blue/50 hover:bg-navy-850 disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 rounded-[3px] border border-ds-border bg-ds-neutral px-3 py-1.5 text-xs font-medium text-ds-text transition-colors hover:bg-ds-neutral-hovered disabled:cursor-not-allowed disabled:opacity-60"
         >
           <RefreshCw
             className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
