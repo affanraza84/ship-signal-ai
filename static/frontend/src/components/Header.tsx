@@ -1,5 +1,5 @@
-import { FolderGit2, Menu, RefreshCw } from 'lucide-react';
-import type { NavSection, ProjectSummary } from '../lib/types';
+import { FolderGit2, Menu, RefreshCw, Tag } from 'lucide-react';
+import type { NavSection, NormalizedVersion, ProjectSummary } from '../lib/types';
 
 const SECTION_META: Record<NavSection, { title: string; subtitle: string }> = {
   'command-center': {
@@ -8,7 +8,7 @@ const SECTION_META: Record<NavSection, { title: string; subtitle: string }> = {
   },
   'release-intelligence': {
     title: 'Release Intelligence',
-    subtitle: 'Version overview and filterable release issue inventory',
+    subtitle: 'Live Jira projects, versions, JQL issues, and issue links',
   },
   'risk-intelligence': {
     title: 'Risk Intelligence',
@@ -31,8 +31,13 @@ const SECTION_META: Record<NavSection, { title: string; subtitle: string }> = {
 interface HeaderProps {
   activeSection: NavSection;
   onOpenMobile: () => void;
-  project: ProjectSummary | null;
-  projectKeyFallback: string | null;
+  projects: ProjectSummary[];
+  selectedProjectKey: string | null;
+  onSelectProject: (key: string) => void;
+  versions: NormalizedVersion[];
+  selectedVersionId: string | null;
+  onSelectVersion: (versionId: string | null) => void;
+  loadingVersions: boolean;
   isRefreshing: boolean;
   onRefresh: () => void;
 }
@@ -40,19 +45,21 @@ interface HeaderProps {
 export function Header({
   activeSection,
   onOpenMobile,
-  project,
-  projectKeyFallback,
+  projects,
+  selectedProjectKey,
+  onSelectProject,
+  versions,
+  selectedVersionId,
+  onSelectVersion,
+  loadingVersions,
   isRefreshing,
   onRefresh,
 }: HeaderProps) {
   const meta = SECTION_META[activeSection];
-  const projectLabel = project
-    ? `${project.name} (${project.key})`
-    : projectKeyFallback ?? 'No Jira context';
 
   return (
-    <header className="sticky top-0 z-20 flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-navy-800 bg-navy-950/90 px-4 py-3 backdrop-blur-md sm:px-6">
-      <div className="flex items-center gap-3 min-w-0">
+    <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-navy-800 bg-navy-950/90 px-4 py-3 backdrop-blur-md sm:px-6">
+      <div className="flex min-w-0 items-center gap-3">
         <button
           type="button"
           onClick={onOpenMobile}
@@ -69,23 +76,73 @@ export function Header({
         </div>
       </div>
 
-      <div className="flex items-center gap-2.5">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-navy-700 bg-navy-900 px-2.5 py-1 text-xs text-slate-300">
-          <FolderGit2 className="h-3.5 w-3.5 text-signal-blue" aria-hidden="true" />
-          <span className="max-w-44 truncate">{projectLabel}</span>
-        </span>
+      <div className="flex flex-wrap items-center gap-2">
+        {/* Live Project Selector */}
+        <label className="inline-flex items-center gap-1.5 rounded-lg border border-navy-700 bg-navy-900 px-2.5 py-1.5 text-xs text-slate-300">
+          <FolderGit2 className="h-3.5 w-3.5 shrink-0 text-signal-blue" aria-hidden="true" />
+          <span className="sr-only">Select Jira project</span>
+          <select
+            value={selectedProjectKey ?? ''}
+            onChange={(event) => {
+              if (event.target.value) onSelectProject(event.target.value);
+            }}
+            disabled={projects.length === 0}
+            className="max-w-44 bg-transparent text-xs font-medium text-slate-100 focus:outline-none disabled:text-slate-500"
+          >
+            {projects.length === 0 ? (
+              <option value="" className="bg-navy-900 text-slate-400">
+                No Jira projects
+              </option>
+            ) : (
+              projects.map((p) => (
+                <option key={p.key} value={p.key} className="bg-navy-900 text-slate-100">
+                  {p.name} ({p.key})
+                </option>
+              ))
+            )}
+          </select>
+        </label>
+
+        {/* Live Version / Release Selector */}
+        <label className="inline-flex items-center gap-1.5 rounded-lg border border-navy-700 bg-navy-900 px-2.5 py-1.5 text-xs text-slate-300">
+          <Tag className="h-3.5 w-3.5 shrink-0 text-signal-teal" aria-hidden="true" />
+          <span className="sr-only">Select Jira release version</span>
+          <select
+            value={selectedVersionId ?? '__all__'}
+            onChange={(event) => {
+              const value = event.target.value;
+              onSelectVersion(value === '__all__' ? null : value);
+            }}
+            disabled={!selectedProjectKey || loadingVersions}
+            className="max-w-48 bg-transparent text-xs font-medium text-slate-100 focus:outline-none disabled:text-slate-500"
+          >
+            <option value="__all__" className="bg-navy-900 text-slate-100">
+              All project issues
+            </option>
+            <option value="unversioned" className="bg-navy-900 text-slate-100">
+              Unversioned (no fixVersion)
+            </option>
+            {versions.map((v) => (
+              <option key={v.id} value={v.id} className="bg-navy-900 text-slate-100">
+                {v.name}
+                {v.released ? ' (Released)' : v.archived ? ' (Archived)' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
 
         <button
           type="button"
           onClick={onRefresh}
           disabled={isRefreshing}
+          aria-label="Refresh live Jira data"
           className="inline-flex items-center gap-1.5 rounded-lg border border-navy-700 bg-navy-900 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-signal-blue/50 hover:bg-navy-850 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <RefreshCw
             className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
             aria-hidden="true"
           />
-          <span className="hidden sm:inline">Refresh Bridge</span>
+          <span className="hidden sm:inline">Refresh</span>
         </button>
       </div>
     </header>
