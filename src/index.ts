@@ -1,16 +1,29 @@
 import Resolver from '@forge/resolver';
-import api, { route } from '@forge/api';
-import { z } from 'zod';
-import type { ApiErrorPayload, BootstrapResponse, ProjectSummary } from './types/contracts';
+import type {
+  ApiErrorPayload,
+  BootstrapResponse,
+  NormalizedIssue,
+  NormalizedVersion,
+  ProjectSummary,
+  ReleaseIssuesPayload,
+  ResultEnvelope,
+} from './types/contracts';
+import {
+  GetIssueDetailsInputSchema,
+  GetProjectVersionsInputSchema,
+  GetReleaseIssuesInputSchema,
+  ProjectKeySchema,
+} from './lib/schemas';
+import {
+  JiraApiError,
+  fetchAccessibleProjects,
+  fetchIssueDetails,
+  fetchProjectSummary,
+  fetchProjectVersions,
+  fetchReleaseIssues,
+} from './lib/jiraClient';
 
-const APP_VERSION = '0.1.0';
-
-const ProjectKeySchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(32)
-  .regex(/^[A-Za-z][A-Za-z0-9_]*$/, 'Invalid Jira project key format');
+const APP_VERSION = '0.2.0';
 
 interface ForgeContextExtension {
   project?: {
@@ -27,78 +40,33 @@ interface ForgeResolverContext {
   extension?: ForgeContextExtension;
 }
 
-interface JiraProjectApiResponse {
-  id: string;
-  key: string;
-  name: string;
-  projectTypeKey: string;
-  style?: string;
-}
-
-function mapJiraStatusToError(status: number, fallbackMessage: string): ApiErrorPayload {
-  if (status === 401) {
-    return {
-      code: 'UNAUTHORIZED',
-      message: 'Authentication with Jira Cloud failed. Reload the app or verify installation.',
-      status,
-    };
-  }
-  if (status === 403) {
-    return {
-      code: 'FORBIDDEN',
-      message: 'You do not have permission to view this Jira project.',
-      status,
-    };
-  }
-  if (status === 404) {
-    return {
-      code: 'NOT_FOUND',
-      message: 'The requested Jira project could not be found.',
-      status,
-    };
-  }
-  if (status === 429) {
-    return {
-      code: 'RATE_LIMITED',
-      message: 'Jira API rate limit reached. Please retry in a few moments.',
-      status,
-    };
+function toErrorPayload(err: unknown): ApiErrorPayload {
+  if (err instanceof JiraApiError) {
+    return err.payload;
   }
   return {
     code: 'UPSTREAM_ERROR',
-    message: fallbackMessage,
-    status,
+    message:
+      err instanceof Error
+        ? err.message
+        : 'Unexpected error communicating with Jira Cloud.',
   };
 }
 
-async function fetchProjectSummary(
-  projectKey: string,
-): Promise<{ project: ProjectSummary | null; error?: ApiErrorPayload }> {
-  const response = await api.asUser().requestJira(route`/rest/api/3/project/${projectKey}`, {
-    headers: {
-      Accept: 'application/json',
-    },
-  });
-
-  if (!response.ok) {
-    return {
-      project: null,
-      error: mapJiraStatusToError(
-        response.status,
-        `Jira REST API returned HTTP ${response.status} while loading project ${projectKey}.`,
-      ),
-    };
-  }
-
-  const data = (await response.json()) as JiraProjectApiResponse;
+function failEnvelope<T>(error: ApiErrorPayload): ResultEnvelope<T> {
   return {
-    project: {
-      id: data.id,
-      key: data.key,
-      name: data.name,
-      projectTypeKey: data.projectTypeKey,
-      style: data.style,
-    },
+    ok: false,
+    data: null,
+    error,
+    fetchedAt: new Date().toISOString(),
+  };
+}
+
+function okEnvelope<T>(data: T): ResultEnvelope<T> {
+  return {
+    ok: true,
+    data,
+    fetchedAt: new Date().toISOString(),
   };
 }
 
@@ -142,25 +110,24 @@ resolver.define('getBootstrapStatus', async ({ context }): Promise<BootstrapResp
       context: baseContext,
       error: {
         code: 'VALIDATION_ERROR',
-        message: parsedKey.error.issues[0]?.message ?? 'Invalid Jira project key received from context.',
+        message:
+          parsedKey.error.issues[0]?.message ??
+          'Invalid Jira project key received from context.',
       },
     };
   }
 
   try {
-    const result = await fetchProjectSummary(parsedKey.data);
+    const project = await fetchProjectSummary(parsedKey.data);
     return {
-      ok: !result.error,
+      ok: true,
       checkedAt,
       runtime: 'forge-resolver',
       appVersion: APP_VERSION,
-      project: result.project,
+      project,
       context: baseContext,
-      error: result.error,
     };
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : 'Unexpected error communicating with Jira Cloud.';
     return {
       ok: false,
       checkedAt,
@@ -168,12 +135,86 @@ resolver.define('getBootstrapStatus', async ({ context }): Promise<BootstrapResp
       appVersion: APP_VERSION,
       project: null,
       context: baseContext,
-      error: {
-        code: 'UPSTREAM_ERROR',
-        message,
-      },
+      error: toErrorPayload(err),
     };
   }
 });
+
+resolver.define('listProjects', async (): Promise<ResultEnvelope<ProjectSummary[]>> => {
+  try {
+    const projects = await fetchAccessibleProjects();
+    return okEnvelope(projects);
+  } catch (err) {
+    return failEnvelope(toErrorPayload(err));
+  }
+});
+
+resolver.define(
+  'getProjectVersions',
+  async ({ payload }): Promise<ResultEnvelope<NormalizedVersion[]>> => {
+    const parsed = GetProjectVersionsInputSchema.safeParse(payload);
+    if (!parsed.success) {
+      return failEnvelope({
+        code: 'VALIDATION_ERROR',
+        message: parsed.error.issues[0]?.message ?? 'Invalid projectKey input.',
+      });
+    }
+
+    try {
+      const versions = await fetchProjectVersions(parsed.data.projectKey);
+      return okEnvelope(versions);
+    } catch (err) {
+      return failEnvelope(toErrorPayload(err));
+    }
+  },
+);
+
+resolver.define(
+  'getReleaseIssues',
+  async ({ payload, context }): Promise<ResultEnvelope<ReleaseIssuesPayload>> => {
+    const parsed = GetReleaseIssuesInputSchema.safeParse(payload);
+    if (!parsed.success) {
+      return failEnvelope({
+        code: 'VALIDATION_ERROR',
+        message: parsed.error.issues[0]?.message ?? 'Invalid release issues query input.',
+      });
+    }
+
+    const ctx = (context ?? {}) as ForgeResolverContext;
+    try {
+      const data = await fetchReleaseIssues({
+        projectKey: parsed.data.projectKey,
+        versionId: parsed.data.versionId ?? null,
+        maxIssues: parsed.data.maxIssues,
+        nextPageToken: parsed.data.nextPageToken,
+        siteUrl: ctx.siteUrl ?? null,
+      });
+      return okEnvelope(data);
+    } catch (err) {
+      return failEnvelope(toErrorPayload(err));
+    }
+  },
+);
+
+resolver.define(
+  'getIssueDetails',
+  async ({ payload, context }): Promise<ResultEnvelope<NormalizedIssue>> => {
+    const parsed = GetIssueDetailsInputSchema.safeParse(payload);
+    if (!parsed.success) {
+      return failEnvelope({
+        code: 'VALIDATION_ERROR',
+        message: parsed.error.issues[0]?.message ?? 'Invalid issueKey input.',
+      });
+    }
+
+    const ctx = (context ?? {}) as ForgeResolverContext;
+    try {
+      const issue = await fetchIssueDetails(parsed.data.issueKey, ctx.siteUrl ?? null);
+      return okEnvelope(issue);
+    } catch (err) {
+      return failEnvelope(toErrorPayload(err));
+    }
+  },
+);
 
 export const handler = resolver.getDefinitions();
