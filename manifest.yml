@@ -32,6 +32,14 @@ modules:
         - get-project-risks
         - get-release-dependencies
         - get-release-recommendations
+  rovo:mcp:
+    - key: shipsignal-mcp
+      name: ShipSignal MCP
+      tools:
+        - get-release-readiness
+        - get-project-risks
+        - get-release-dependencies
+        - get-release-recommendations
   action:
     - key: get-release-readiness
       name: Get Release Readiness
@@ -120,8 +128,19 @@ app:
   id: ari:cloud:ecosystem::app/6d7cc5cd-d83c-49e4-ac09-bc8c1f09c725
   runtime:
     name: nodejs24.x
+  rovo:
+    tag: shipsig
+    description: Release intelligence tools for Jira engineering teams
+    keywords:
+      - jira
+      - release-risk
+      - readiness
+      - dependencies
+      - engineering
 permissions:
   scopes:
     - read:jira-work
     - write:jira-work
     - storage:app
+    - read:graph:user:atlassian
+    - read:graph:issue:jira

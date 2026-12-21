@@ -37,6 +37,10 @@ import { buildDependencyGraph } from './lib/dependencyGraph';
 import { evaluateReleaseRisk } from './lib/riskEngine';
 import { answerCopilotQuestion, generateReleaseAnalysis } from './lib/aiAnalysis';
 import { appendCreatedAction, getCreatedActionsForProject } from './lib/storage';
+import {
+  runTeamworkOwnershipDiagnostic,
+  type TeamworkOwnershipDiagnosticResponse,
+} from './lib/teamworkDiagnostic';
 
 const APP_VERSION = '0.2.0';
 
@@ -424,6 +428,15 @@ resolver.define(
       });
     }
     return okEnvelope(result.data);
+  },
+);
+
+resolver.define(
+  'getTeamworkOwnershipSample',
+  async ({ context }): Promise<TeamworkOwnershipDiagnosticResponse> => {
+    const ctx = (context ?? {}) as ForgeResolverContext;
+    // Deliberately ignores frontend payload; derives user ARI solely from context.accountId.
+    return runTeamworkOwnershipDiagnostic({ accountId: ctx.accountId });
   },
 );
 

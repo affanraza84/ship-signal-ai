@@ -20,6 +20,8 @@ import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
 import { DashboardSkeleton, ErrorBanner } from './components/StateViews';
 import { SiteUrlProvider } from './lib/siteUrlContext';
+import { isTwgDiagnosticsEnabled } from './lib/diagnosticsFlag';
+import { TeamworkDiagnostics } from './components/TeamworkDiagnostics';
 import { CommandCenter } from './views/CommandCenter';
 import { ReleaseIntelligence } from './views/ReleaseIntelligence';
 import { RiskIntelligence } from './views/RiskIntelligence';
@@ -394,6 +396,8 @@ export function App() {
               message={bootstrap.error.message}
             />
           )}
+
+          {isTwgDiagnosticsEnabled() && <TeamworkDiagnostics />}
 
           {bootstrapping ? <DashboardSkeleton /> : renderSection()}
         </main>

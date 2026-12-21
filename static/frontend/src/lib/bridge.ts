@@ -12,6 +12,7 @@ import type {
   ReleaseIssuesPayload,
   ResultEnvelope,
   RiskWeights,
+  TeamworkOwnershipDiagnosticResponse,
 } from './types';
 
 interface RawForgeContext {
@@ -118,4 +119,8 @@ export async function listCreatedActions(
   return invoke<ResultEnvelope<CreatedActionRecord[]>>('listCreatedActions', {
     projectKey,
   });
+}
+
+export async function getTeamworkOwnershipSample(): Promise<TeamworkOwnershipDiagnosticResponse> {
+  return invoke<TeamworkOwnershipDiagnosticResponse>('getTeamworkOwnershipSample');
 }

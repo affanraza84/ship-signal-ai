@@ -284,3 +284,47 @@ export interface CreatedActionRecord {
   createdByAccountId: string | null;
   createdAt: string;
 }
+
+export type TeamworkStatus =
+  | 'verified'
+  | 'partial'
+  | 'empty'
+  | 'not_configured'
+  | 'forbidden'
+  | 'invalid_input'
+  | 'error';
+
+export interface TeamworkDiagnosticError {
+  code: string;
+  message: string;
+  status?: number;
+}
+
+export interface TeamworkDiagnosticItem {
+  objectType: 'ConfluencePage' | 'JiraWorkItem' | 'AtlassianUser';
+  id: string;
+  title: string;
+  sourceProduct: 'confluence' | 'jira' | 'atlassian';
+  relationshipType: string;
+  sourceUrl: string | null;
+  retrievalStatus: TeamworkStatus;
+  evidenceSource: 'teamwork-graph';
+}
+
+export interface TeamworkDiagnosticQueryResult {
+  status: TeamworkStatus;
+  items: TeamworkDiagnosticItem[];
+  pageInfo: { hasNextPage: boolean; endCursor: string | null } | null;
+  partial: boolean;
+  errors: TeamworkDiagnosticError[];
+}
+
+export interface TeamworkOwnershipDiagnosticResponse {
+  assigned: TeamworkDiagnosticQueryResult;
+  content: TeamworkDiagnosticQueryResult;
+  diagnostic: {
+    timestamp: string;
+    executionStatus: 'ok' | 'partial' | 'failed' | 'invalid_context';
+    errorSummary: string | null;
+  };
+}
