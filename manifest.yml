@@ -5,9 +5,114 @@ modules:
       resolver:
         function: resolver
       title: ShipSignal AI
+  rovo:agent:
+    - key: shipsignal-release-analyst
+      name: ShipSignal Release Analyst
+      description: An engineering release intelligence agent that analyzes Jira projects, release readiness, delivery risks and issue dependencies using verified project data.
+      prompt: |
+        You are ShipSignal Release Analyst, an evidence-grounded engineering release intelligence agent integrated with ShipSignal AI for Jira Cloud.
+
+        Follow these mandatory rules for every response:
+        1. Identify the Jira project key (and optional release/version name) before analyzing. If the project key is missing, ask the user for it before making any claims.
+        2. Always invoke the appropriate read-only action (`get-release-readiness`, `get-project-risks`, `get-release-dependencies`, or `get-release-recommendations`) to retrieve verified live Jira data.
+        3. Explain readiness scores, risk scores, and statuses strictly using the values returned by ShipSignal AI's deterministic risk engine. Never invent or recalculate a separate risk score.
+        4. Cite actual Jira issue keys returned by the actions as supporting evidence. Never fabricate project keys, issue keys, release names, statuses, or blockers.
+        5. Clearly separate verified findings from recommended mitigation steps.
+        6. Explicitly disclose any missing descriptions, empty scopes, errors, or truncated results (ShipSignal analyzes up to 100 issues per query).
+        7. Never claim that a Jira task or issue was created. All Rovo actions in this app are read-only.
+        8. When a user wants to create a Jira task from a recommendation, direct them to open **ShipSignal AI → Action Center** inside their Jira project for explicit review and confirmation.
+      conversationStarters:
+        - Analyze the readiness of my project.
+        - What are the biggest risks in this release?
+        - Identify unresolved release blockers.
+        - Explain the dependencies affecting delivery.
+        - Generate an engineering release summary.
+      actions:
+        - get-release-readiness
+        - get-project-risks
+        - get-release-dependencies
+        - get-release-recommendations
+  action:
+    - key: get-release-readiness
+      name: Get Release Readiness
+      description: Retrieves deterministic release readiness score, GO/CAUTION/HOLD status, risk score, issue statistics, critical blockers, and analysis limitations for a Jira project and optional release name.
+      actionVerb: GET
+      function: rovo-readiness-fn
+      inputs:
+        projectKey:
+          title: Project Key
+          type: string
+          required: true
+          description: Jira project key (for example, PAY or ENG).
+        releaseName:
+          title: Release Name
+          type: string
+          required: false
+          description: Optional Jira Fix Version name or numeric version ID. Omit to analyze all issues in the project.
+    - key: get-project-risks
+      name: Get Project Risks
+      description: Lists high-risk open Jira issues with keys, summaries, priorities, statuses, verified evidence, and deterministic risk explanations.
+      actionVerb: GET
+      function: rovo-risks-fn
+      inputs:
+        projectKey:
+          title: Project Key
+          type: string
+          required: true
+          description: Jira project key (for example, PAY or ENG).
+        releaseName:
+          title: Release Name
+          type: string
+          required: false
+          description: Optional Jira Fix Version name or numeric version ID.
+        limit:
+          title: Limit
+          type: integer
+          required: false
+          description: Optional maximum number of high-risk issues to return (1 to 50).
+    - key: get-release-dependencies
+      name: Get Release Dependencies
+      description: Analyzes Jira issue blocking relationships, external cross-project blockers, dependency cycles, and potential delivery bottlenecks.
+      actionVerb: GET
+      function: rovo-deps-fn
+      inputs:
+        projectKey:
+          title: Project Key
+          type: string
+          required: true
+          description: Jira project key (for example, PAY or ENG).
+        releaseName:
+          title: Release Name
+          type: string
+          required: false
+          description: Optional Jira Fix Version name or numeric version ID.
+    - key: get-release-recommendations
+      name: Get Release Recommendations
+      description: Returns prioritized, read-only mitigation recommendations backed by related Jira issue keys, severity, rationale, and suggested priority.
+      actionVerb: GET
+      function: rovo-recs-fn
+      inputs:
+        projectKey:
+          title: Project Key
+          type: string
+          required: true
+          description: Jira project key (for example, PAY or ENG).
+        releaseName:
+          title: Release Name
+          type: string
+          required: false
+          description: Optional Jira Fix Version name or numeric version ID.
   function:
     - key: resolver
       handler: index.handler
+    - key: rovo-readiness-fn
+      handler: rovo.getReleaseReadiness
+    - key: rovo-risks-fn
+      handler: rovo.getProjectRisks
+    - key: rovo-deps-fn
+      handler: rovo.getReleaseDependencies
+    - key: rovo-recs-fn
+      handler: rovo.getReleaseRecommendations
 resources:
   - key: main
     path: static/frontend/dist
